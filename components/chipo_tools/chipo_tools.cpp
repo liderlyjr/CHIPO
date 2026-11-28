@@ -21,8 +21,8 @@
 namespace {
 constexpr uint32_t kTickMs = 50;
 constexpr int kMenuSwipePx = 50;     // horizontal drag that turns a page of the launcher / panel
-constexpr uint32_t kStrokeJoinMs = 120;  // a press this soon after a release continues the stroke
-constexpr int kStrokeJoinPx = 90;       // ... if it starts within this distance of the last point
+constexpr uint32_t kStrokeJoinMs = 220;  // a press this soon after a release continues the stroke
+constexpr int kStrokeJoinPx = 240;       // ... if it starts within this distance of the last point
 constexpr int kEdgeSwipePx = 40;     // vertical drag from the top strip that opens the control panel
 constexpr uint32_t kToolTickMs = 25;  // while a tool is open the screen is redrawn 40 times per second
 constexpr uint32_t kPrefetchEveryMs = 30u * 60u * 1000u;
