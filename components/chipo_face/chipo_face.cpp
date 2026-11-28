@@ -1302,8 +1302,10 @@ void ChipoFace::Step(uint32_t now_ms) {
     layout.mouth_x = Round16((kCenterX - cur_.mouth_w / 2.0f) * fs_);
     layout.mouth_y = Round16((cur_.mouth_cy - cur_.mouth_h / 2.0f) * fs_);
     // AMOLED: black pixels are off, so a wider and brighter halo reads as light, not as a grey haze.
-    layout.glow_w = static_cast<int16_t>(2 * std::lround(Clamp(cur_.glow_w * kAmoledGlowGain, 0.0f, 60.0f) / 2.0f));  // steps of 2 px
-    layout.glow_opa = Round16(Clamp(cur_.glow_opa * kAmoledOpaGain, 0.0f, 100.0f));
+    // Coarse steps on purpose: the halo discs are big translucent areas, and every change of their size or
+    // opacity repaints all of it. A smooth pulse in 6 px / 6 % steps looks the same but repaints a third as often.
+    layout.glow_w = static_cast<int16_t>(6 * std::lround(Clamp(cur_.glow_w * kAmoledGlowGain, 0.0f, 60.0f) / 6.0f));
+    layout.glow_opa = Round16(6.0f * std::round(Clamp(cur_.glow_opa * kAmoledOpaGain, 0.0f, 100.0f) / 6.0f));
     {
         // Eyebrows (thin bars): a gentle arch when calm, worried when sad, angry when grumpy, raised when surprised.
         // They only show where they add something; the squinting, kissing and sleeping faces have none.
