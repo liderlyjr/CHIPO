@@ -14,3 +14,7 @@
 ## 0.7.8
 
 - Pizarra a rayitas: hipótesis nueva. El sensor de movimiento y el táctil comparten el bus I2C; con el IMU leyéndose cada 20-40 ms, algunas lecturas del táctil se pierden y salen huecos. Al abrir la pizarra, el menú o el panel, el IMU deja de leer el bus y se reanuda al cerrar. No comprobado en la placa.
+
+## 0.7.9 — cara más fluida
+- Medido en host (tests/host/measure_face.cpp, píxeles repintados por paso): Escuchando repintaba el 14 % de la pantalla en cada fotograma porque el halo pulsaba cambiando de tamaño y opacidad en cada paso. Ahora el halo cambia en escalones de 6 px / 6 %: baja a ~8 %.
+- Sin medir en la placa: la fluidez real hay que confirmarla en el dispositivo.
