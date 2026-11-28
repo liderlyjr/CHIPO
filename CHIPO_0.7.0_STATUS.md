@@ -18,3 +18,7 @@
 ## 0.7.9 — cara más fluida
 - Medido en host (tests/host/measure_face.cpp, píxeles repintados por paso): Escuchando repintaba el 14 % de la pantalla en cada fotograma porque el halo pulsaba cambiando de tamaño y opacidad en cada paso. Ahora el halo cambia en escalones de 6 px / 6 %: baja a ~8 %.
 - Sin medir en la placa: la fluidez real hay que confirmarla en el dispositivo.
+
+## 0.7.10 — Pizarra con trazos rápidos
+- Con el dedo a velocidad normal el controlador táctil entrega pocos puntos y entre muestras el dedo recorre más de 90 px, así que cada muestra empezaba un punto nuevo. La ventana para unir trazos pasa a 220 ms / 240 px.
+- Medido en PC (tests/host/measure_face.cpp, ahora con tiempo de CPU): pintar la cara cuesta ~0,1 ms por paso en PC en el peor estado, y quitar los degradados no cambia nada; el lag de la cara no viene del dibujo de LVGL. Falta un registro serie en la placa para localizarlo.

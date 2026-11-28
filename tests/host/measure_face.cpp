@@ -1,4 +1,5 @@
 // Pixel-cost probe: how many pixels LVGL redraws/flushes per face Step, per state.
+#include <chrono>
 #include <cstdio>
 #include "chipo_face.h"
 static uint32_t g_now = 1000;
@@ -14,9 +15,11 @@ static void Run(ChipoFace& f, const char* name, State s, int steps) {
     f.SetState(s);
     for (int i = 0; i < 60; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }  // settle
     g_px = g_flushes = 0;
+    auto t0 = std::chrono::steady_clock::now();
     for (int i = 0; i < steps; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
-    std::printf("%-11s %8ld px/step  (%.1f%% of 230400)  %.1f flushes/step\n", name,
-                g_px / steps, 100.0 * g_px / steps / 230400.0, (double)g_flushes / steps);
+    double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / steps;
+    std::printf("%-11s %8ld px/step  (%.1f%% of 230400)  %.1f flushes/step  %.0f us CPU/step\n", name,
+                g_px / steps, 100.0 * g_px / steps / 230400.0, (double)g_flushes / steps, us);
 }
 int main() {
     lv_init();
