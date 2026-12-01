@@ -62,6 +62,7 @@ VerticalLevelReading VerticalLevelFromAccel(float ax, float ay, float az) {
     if (std::sqrt(ax * ax + ay * ay) / mag < 0.8f) return r;
     // Screen up = sensor -Y, screen right = +X (see GravityBallFromAccel): the upright angle is atan2(ax, -ay).
     const float theta = std::atan2(ax, -ay) * 57.29578f;
+    r.theta_deg = theta;
     r.dev_deg = theta - 90.0f * std::round(theta / 90.0f);
     r.valid = true;
     r.level = std::fabs(r.dev_deg) < kLevelOkDeg;

@@ -31,3 +31,6 @@
 ## 0.7.12 — nivel de pie calibrable y sentido corregido
 - La barra del nivel de pie giraba al revés (derecha inclinaba a la izquierda): ahora gira en contra de la inclinación y queda paralela al horizonte real.
 - Tocar la pantalla con CHIPO de pie (o apoyado en un lateral) calibra el nivel de pie: el ángulo actual pasa a ser el cero. Plano sigue calibrando la burbuja. Se reinicia al volver a abrir el nivel.
+
+## 0.7.13 — nivel de pie sin salto de 90°
+- En el vídeo de la placa la barra saltaba de horizontal a vertical al pasar de unos 45° (cambiaba de borde de referencia). Ahora la barra gira siempre contra el giro completo de la pantalla y queda paralela al horizonte real en todo el recorrido; el número sigue siendo el error respecto al borde más cercano, y se pone verde al nivelar.

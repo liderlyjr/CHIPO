@@ -98,6 +98,8 @@ int main() {
             CHECK(v.valid && v.level, "resting on its right edge is level too");
             v = VerticalLevelFromAccel(std::cos(5 * k), std::sin(5 * k), 0);
             CHECK(v.valid && std::fabs(std::fabs(v.dev_deg) - 5.0f) < 0.01f, "on its edge, 5 off: %f", v.dev_deg);
+            v = VerticalLevelFromAccel(std::sin(60 * k), -std::cos(60 * k), 0);
+            CHECK(v.valid && std::fabs(v.theta_deg - 60.0f) < 0.01f && std::fabs(v.dev_deg + 30.0f) < 0.01f, "60 turned: theta %f dev %f", v.theta_deg, v.dev_deg);
             CHECK(!VerticalLevelFromAccel(0, 0, 1).valid, "flat is the bubble level's job");
             CHECK(!VerticalLevelFromAccel(0, -3, 0).valid, "moving: no reading");
         }
