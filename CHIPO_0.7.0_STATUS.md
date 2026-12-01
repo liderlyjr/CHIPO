@@ -34,3 +34,6 @@
 
 ## 0.7.13 — nivel de pie sin salto de 90°
 - En el vídeo de la placa la barra saltaba de horizontal a vertical al pasar de unos 45° (cambiaba de borde de referencia). Ahora la barra gira siempre contra el giro completo de la pantalla y queda paralela al horizonte real en todo el recorrido; el número sigue siendo el error respecto al borde más cercano, y se pone verde al nivelar.
+
+## 0.7.14 — el ángulo del nivel de pie ya no se reinicia a 45°
+- El número era el error respecto al borde más cercano, así que bajaba al pasar de 45°. Ahora muestra el giro total (0° de pie, 90° de lado, hasta 180°) y la barra se pone verde cuando cualquier borde queda nivelado.

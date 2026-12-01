@@ -1169,7 +1169,11 @@ void ChipoTools::UpdateLevel(uint32_t) {
             lv_label_set_text(caption_, "CALIBRANDO...");
         } else {
             lv_label_set_text(caption_, vlevel ? "Nivelado" : (vert_calibrated_ ? "Nivel de pie - calibrado" : "Nivel (de pie)"));
-            std::snprintf(buf, sizeof buf, "%.1f grados", static_cast<double>(std::fabs(dev)));
+            // The number keeps growing with the turn (0 upright .. 90 on its side .. 180 upside down) instead of folding
+            // back at 45; the bar turns green whenever an edge is level.
+            float turn = vert.theta_deg - zero;
+            turn -= 360.0f * std::round(turn / 360.0f);
+            std::snprintf(buf, sizeof buf, "%.1f grados", static_cast<double>(std::fabs(turn)));
             lv_label_set_text(lvl_angle_, buf);
         }
         return;
