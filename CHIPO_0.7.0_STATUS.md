@@ -57,3 +57,9 @@
 
 ## 0.7.19 — ojos pixel otra vez al tamaño de la 0.7.17
 - A petición del usuario, los ojos vuelven al tamaño de antes (factor 1,0). Se mantiene el arreglo del reloj de mesa de la 0.7.18. El factor sigue en `kPixelEyeScale` (chipo_face.cpp) por si se quiere probar otro tamaño.
+
+## 0.7.20 — modo conducción en pixel art
+- CHIPO DRIVE vuelve a estar activo en el perfil lite: por voz («Chipo, vámonos») y desde el panel de modos (deslizar desde arriba → Drive).
+- Estética pixel: gafas de bloque (lentes azul marino con franja de atardecer y brillo, marco dorado), sol hecho de cinco barras, horizonte cian plano, rayas del carril y líneas de velocidad en bloques que saltan de celda, y volante de bloques con un marcador que se desliza por el aro.
+- Reacciona al coche: curvas (marcador del volante y rayas de la carretera), frenada (las gafas bajan una celda y la carretera se frena), aceleración (la carretera corre más y salen más líneas de velocidad) y baches (las gafas saltan una celda y la carretera da un salto).
+- Para no repintar la pantalla entera, en conducción la cara no se mueve (solo la elevación fija) y los ojos se ocultan bajo las gafas opacas. Repintado medido en PC: crucero ~1700 px/paso, curvas ~1900; los saltos de bache y frenada cuestan unos 50–90 mil px durante un par de pasos.

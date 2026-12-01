@@ -336,6 +336,10 @@ private:
     int shift_x_ = 0, shift_y_ = 0;
     lv_obj_t* sun_ = nullptr;       // synthwave sun on the horizon (upper half; the mask hides the rest)
     lv_obj_t* sun_mask_ = nullptr;  // black ground below the horizon
+    lv_obj_t* sun_bars_[5] = {};    // pixel face: the sun as stacked bars
+    lv_obj_t* wheel_px_[14] = {};   // pixel face: the steering wheel ring as blocks
+    lv_obj_t* wheel_mark_ = nullptr;  // and its marker, which slides along the ring
+    bool pixel_eyes_hidden_ = false;  // pixel face: the eyes are hidden while the opaque shades cover them
     lv_obj_t* horizon_ = nullptr;   // neon horizon line
     int sun_opa_applied_ = -1;
     lv_obj_t* lane_[kLaneDashes] = {};
