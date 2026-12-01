@@ -85,6 +85,22 @@ int main() {
 
     // ---- level ----
     {
+        // standing up: the screen's horizontal line against gravity, relative to the nearest edge
+        {
+            const float k = 3.14159265f / 180.0f;
+            VerticalLevelReading v = VerticalLevelFromAccel(0, -1, 0);
+            CHECK(v.valid && v.level && std::fabs(v.dev_deg) < 1e-3f, "upright and level");
+            v = VerticalLevelFromAccel(std::sin(10 * k), -std::cos(10 * k), 0);
+            CHECK(v.valid && !v.level && std::fabs(v.dev_deg - 10.0f) < 0.01f, "upright, tilted 10: %f", v.dev_deg);
+            v = VerticalLevelFromAccel(std::sin(-7 * k), -std::cos(-7 * k), 0);
+            CHECK(v.valid && std::fabs(v.dev_deg + 7.0f) < 0.01f, "upright, tilted the other way: %f", v.dev_deg);
+            v = VerticalLevelFromAccel(1, 0, 0);
+            CHECK(v.valid && v.level, "resting on its right edge is level too");
+            v = VerticalLevelFromAccel(std::cos(5 * k), std::sin(5 * k), 0);
+            CHECK(v.valid && std::fabs(std::fabs(v.dev_deg) - 5.0f) < 0.01f, "on its edge, 5 off: %f", v.dev_deg);
+            CHECK(!VerticalLevelFromAccel(0, 0, 1).valid, "flat is the bubble level's job");
+            CHECK(!VerticalLevelFromAccel(0, -3, 0).valid, "moving: no reading");
+        }
         LevelReading r = LevelFromAccel(0, 0, 1, false, false);
         CHECK(r.flat && r.level && std::fabs(r.x) < 1e-4f && std::fabs(r.y) < 1e-4f, "flat and level");
         r = LevelFromAccel(0, 0, -1, false, false);

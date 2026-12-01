@@ -22,3 +22,8 @@
 ## 0.7.10 — Pizarra con trazos rápidos
 - Con el dedo a velocidad normal el controlador táctil entrega pocos puntos y entre muestras el dedo recorre más de 90 px, así que cada muestra empezaba un punto nuevo. La ventana para unir trazos pasa a 220 ms / 240 px.
 - Medido en PC (tests/host/measure_face.cpp, ahora con tiempo de CPU): pintar la cara cuesta ~0,1 ms por paso en PC en el peor estado, y quitar los degradados no cambia nada; el lag de la cara no viene del dibujo de LVGL. Falta un registro serie en la placa para localizarlo.
+
+## 0.7.11 — CHIPO lite
+- Interruptor `CHIPO_LITE` (components/chipo_tools/include/chipo_features.h). En 1 (por defecto) solo arrancan: cara + XiaoZhi, nivel, gravedad, horizonte, pizarra, modos de hora (hora, noche, pomodoro, temporizador, cronómetro), ajustes (pulsación larga: mantiene la placa despierta con un temporizador en marcha) y las actualizaciones OTA. No se inician: clima, modo conducción, Home Assistant, dados/moneda/lámpara, mascota, recordatorios, sonidos ambiente, escenas. El lanzador y el panel solo muestran lo que está activo.
+- Para restaurar todo: `CHIPO_LITE 0`. Nada del código se ha borrado. La versión completa sigue publicada como v0.7.10.
+- Nivel de pie: con CHIPO de pie (o apoyado en un lateral) el nivel muestra una barra que marca la horizontal del mundo respecto al borde más cercano, con los grados; verde al nivelar. Plano sigue siendo la burbuja.

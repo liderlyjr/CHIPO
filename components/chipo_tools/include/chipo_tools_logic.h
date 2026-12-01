@@ -43,6 +43,16 @@ constexpr float kLevelOkDeg = 0.6f;
 // ax, ay, az in g. The sign of the sensor axes is not documented for the board: mirror_x / mirror_y flip them.
 LevelReading LevelFromAccel(float ax, float ay, float az, bool mirror_x, bool mirror_y);
 
+// Level standing up (like the iPhone's Measure level on its edge): the screen's own horizontal line against gravity,
+// relative to the nearest edge, so it works upright and lying on a side. Valid when the screen is roughly vertical.
+// dev_deg > 0: the world horizon appears turned clockwise on the screen (same sense as the horizon app's roll).
+struct VerticalLevelReading {
+    bool valid = false;
+    float dev_deg = 0;      // -45..45 away from the nearest edge being horizontal
+    bool level = false;     // within kLevelOkDeg
+};
+VerticalLevelReading VerticalLevelFromAccel(float ax, float ay, float az);
+
 // ---- Gravitysphere -----------------------------------------------------------------------------------------------
 struct GravityBallDelta {
     float x = 0.0f;  // horizontal screen displacement
