@@ -50,3 +50,7 @@
 - Estados: reposo (lila, parpadeo, mirada), escuchando (cian), pensando (entrecerrados + tres puntos), hablando (los ojos se aplastan una celda al ritmo de la voz), error (rojo), dormido (rayas). Las caras felices o dormidas pasan a rayas.
 - Repintado medido en PC (px por paso): reposo ~5000, escuchando ~800 (antes ~18700), pensando ~450 (antes ~13800), hablando ~3300.
 - La cara original sigue en el código: `CHIPO_FACE_PIXEL 0` en components/chipo_face/include/chipo_features.h (el interruptor `CHIPO_LITE` ahora vive ahí también).
+
+## 0.7.18 — ojos un 15 % más grandes y el reloj de mesa ya no atenúa la pantalla
+- Los ojos del modo pixel son un 15 % más grandes (crecen hacia fuera, con el hueco central igual, y con tope de ancho para que los dos ojos quepan en el panel). Sigue todo en la cuadrícula. Repintado en reposo ~7000 px/paso (antes ~5000).
+- Arreglo: con CHIPO tumbado de lado como reloj de mesa (modo hora), el ahorro de pantalla bajaba el brillo al 40 % a los 90 s y al 15 % a los 5 min, y parecía apagado. Ahora el reloj de mesa cuenta como actividad y no atenúa. El modo noche sigue atenuándose como antes.
