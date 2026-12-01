@@ -27,3 +27,7 @@
 - Interruptor `CHIPO_LITE` (components/chipo_tools/include/chipo_features.h). En 1 (por defecto) solo arrancan: cara + XiaoZhi, nivel, gravedad, horizonte, pizarra, modos de hora (hora, noche, pomodoro, temporizador, cronómetro), ajustes (pulsación larga: mantiene la placa despierta con un temporizador en marcha) y las actualizaciones OTA. No se inician: clima, modo conducción, Home Assistant, dados/moneda/lámpara, mascota, recordatorios, sonidos ambiente, escenas. El lanzador y el panel solo muestran lo que está activo.
 - Para restaurar todo: `CHIPO_LITE 0`. Nada del código se ha borrado. La versión completa sigue publicada como v0.7.10.
 - Nivel de pie: con CHIPO de pie (o apoyado en un lateral) el nivel muestra una barra que marca la horizontal del mundo respecto al borde más cercano, con los grados; verde al nivelar. Plano sigue siendo la burbuja.
+
+## 0.7.12 — nivel de pie calibrable y sentido corregido
+- La barra del nivel de pie giraba al revés (derecha inclinaba a la izquierda): ahora gira en contra de la inclinación y queda paralela al horizonte real.
+- Tocar la pantalla con CHIPO de pie (o apoyado en un lateral) calibra el nivel de pie: el ángulo actual pasa a ser el cero. Plano sigue calibrando la burbuja. Se reinicia al volver a abrir el nivel.

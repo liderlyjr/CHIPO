@@ -186,6 +186,8 @@ private:
     // Manual spirit-level zero, captured by tapping the screen while it rests on a flat surface.
     float level_zero_x_ = 0.0f, level_zero_y_ = 0.0f;
     bool level_calibrated_ = false;
+    float vert_zero_deg_ = 0.0f;       // standing-up level: the edge angle recorded as "level"
+    bool vert_calibrated_ = false;
     bool level_calibrating_ = false;
     int level_calibration_count_ = 0;
     float level_calibration_sum_x_ = 0.0f, level_calibration_sum_y_ = 0.0f, level_calibration_sum_z_ = 0.0f;
