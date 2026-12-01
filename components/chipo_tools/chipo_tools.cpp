@@ -332,13 +332,16 @@ void ChipoTools::Open(Tool tool) {
     } else if (tool == Tool::Level) {
         lv_obj_set_style_bg_color(root_, lv_color_black(), 0);
         lv_label_set_text(caption_, "NIVEL");
-        lv_label_set_text(hint_, "Toca para calibrar · mantén CHIPO quieto");
+        lv_label_set_text(hint_, "Toca para calibrar (plano o de pie) · quieto");
         have_accel_ = false;
         level_zero_x_ = level_zero_y_ = 0.0f;
         level_calibrated_ = false;
         level_calibrating_ = false;
         level_calibration_count_ = 0;
         bubble_x_ = bubble_y_ = 0;
+        vert_zero_deg_ = 0.0f;
+        vert_calibrated_ = false;
+        lvl_bar_rot_ = 1 << 20;
     } else if (tool == Tool::GravityBall) {
         lv_obj_set_style_bg_color(root_, lv_color_hex(0x0B1020), 0);
         lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
@@ -982,8 +985,19 @@ void ChipoTools::RootEvent(lv_event_t* e) {
         // A tap records the current flat surface as the level's zero. A long press still exits.
         const LevelReading raw = LevelFromAccel(self->ax_, self->ay_, self->az_,
                                                 CHIPO_LEVEL_MIRROR_X != 0, CHIPO_LEVEL_MIRROR_Y != 0);
+        if (self->have_accel_ && !raw.flat) {
+            // Standing up: record the current edge angle as "level" (a tap on a surface known to be true).
+            const VerticalLevelReading vert = VerticalLevelFromAccel(self->ax_, self->ay_, self->az_);
+            if (vert.valid) {
+                self->vert_zero_deg_ = vert.dev_deg;
+                self->vert_calibrated_ = true;
+                self->lvl_bar_rot_ = 1 << 20;
+                if (self->hooks_.notify) self->hooks_.notify("Nivel de pie calibrado");
+                return;
+            }
+        }
         if (!self->have_accel_ || !raw.flat) {
-            if (self->hooks_.notify) self->hooks_.notify("Ponme plano para calibrar");
+            if (self->hooks_.notify) self->hooks_.notify("Ponme plano o de pie para calibrar");
             return;
         }
         const float mag = std::sqrt(self->ax_ * self->ax_ + self->ay_ * self->ay_ + self->az_ * self->az_);
@@ -1139,17 +1153,20 @@ void ChipoTools::UpdateLevel(uint32_t) {
     Show(lvl_bar_, vert.valid);
     if (vert.valid) {
         Show(lvl_bubble_, false);
-        const int rot = static_cast<int>(std::lround(vert.dev_deg * 10.0f));
+        const float dev = vert.dev_deg - (vert_calibrated_ ? vert_zero_deg_ : 0.0f);
+        const bool vlevel = std::fabs(dev) < kLevelOkDeg;
+        // The bar turns against the tilt, like the horizon of a camera: it stays parallel to the real horizon.
+        const int rot = static_cast<int>(std::lround(-dev * 10.0f));
         if (rot != lvl_bar_rot_) {
             lvl_bar_rot_ = rot;
             lv_obj_set_style_transform_rotation(lvl_bar_, rot, 0);
         }
-        lv_obj_set_style_bg_color(lvl_bar_, lv_color_hex(vert.level ? kGreen : kLilac), 0);
+        lv_obj_set_style_bg_color(lvl_bar_, lv_color_hex(vlevel ? kGreen : kLilac), 0);
         if (level_calibrating_) {
             lv_label_set_text(caption_, "CALIBRANDO...");
         } else {
-            lv_label_set_text(caption_, vert.level ? "Nivelado" : "Nivel (de pie)");
-            std::snprintf(buf, sizeof buf, "%.1f grados", static_cast<double>(std::fabs(vert.dev_deg)));
+            lv_label_set_text(caption_, vlevel ? "Nivelado" : (vert_calibrated_ ? "Nivel de pie - calibrado" : "Nivel (de pie)"));
+            std::snprintf(buf, sizeof buf, "%.1f grados", static_cast<double>(std::fabs(dev)));
             lv_label_set_text(lvl_angle_, buf);
         }
         return;
