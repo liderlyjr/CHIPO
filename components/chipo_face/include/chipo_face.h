@@ -120,6 +120,7 @@ public:
         bool dancing;
         int dance_hops;          // beat hops since the dance started
         float dance_level;       // 0..1 loudness the dance reacts to
+        int px_eye_w, px_eye_h, px_right_eye_h;  // eye size as laid out on the screen, in real pixels
     };
 
     ChipoFace();
@@ -245,6 +246,8 @@ private:
     void ApplyLayout(const Layout& layout);
     void UpdateDots(uint32_t now_ms, bool visible);
 
+    bool pixel_bob_ = false;            // pixel face: eyes hop with the voice
+    uint32_t pixel_bob_next_ms_ = 0;
     lv_obj_t* root_ = nullptr;
     lv_obj_t* left_eye_ = nullptr;
     lv_obj_t* right_eye_ = nullptr;

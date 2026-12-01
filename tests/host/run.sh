@@ -83,10 +83,17 @@ find "$LVGL_DIR/src/libs/bin_decoder" "$LVGL_DIR/src/draw/convert" -name '*.c' 2
 sort -u "$OUT/sources.txt" -o "$OUT/sources.txt"
 JOBS="$(nproc 2>/dev/null || echo 2)"
 xargs -a "$OUT/sources.txt" -P "$JOBS" -I{} sh -c 'gcc -w -O1 '"$SAN"' '"$LVFLAGS"' -c "$1" -o "'"$OUT"'/obj/$(echo "$1" | md5sum | cut -c1-12).o"' _ {}
-g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 $LVFLAGS -Itests/host/stub $INC -w \
+g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_FACE_PIXEL=0 $LVFLAGS -Itests/host/stub $INC -w \
     tests/host/test_face.cpp components/chipo_face/chipo_face.cpp components/chipo_face/chipo_fx.cpp components/chipo_face/chipo_fx_logic.cpp components/chipo_face/chipo_audio_level.cpp components/chipo_face/chipo_tilt.cpp \
     components/chipo_face/chipo_gyro.cpp \
     "$OUT"/obj/*.o -o "$OUT/test_face"
+
+echo "== pixel-art face (eyes only, on a grid)"
+g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_FACE_PIXEL=1 $LVFLAGS -Itests/host/stub $INC -w \
+    tests/host/test_face_pixel.cpp components/chipo_face/chipo_face.cpp components/chipo_face/chipo_fx.cpp components/chipo_face/chipo_fx_logic.cpp components/chipo_face/chipo_audio_level.cpp components/chipo_face/chipo_tilt.cpp \
+    components/chipo_face/chipo_gyro.cpp \
+    "$OUT"/obj/*.o -o "$OUT/test_face_pixel"
+"$OUT/test_face_pixel"
 
 echo "== CHIPO DRIVE on the face (voice on/off, sunglasses, reactions only in the mode)"
 g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_DRIVE_DEBUG_LOG=0 $LVFLAGS -Itests/host/stub $DINC -w \

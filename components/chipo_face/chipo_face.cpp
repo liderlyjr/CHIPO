@@ -1,4 +1,5 @@
 #include "chipo_face.h"
+#include "chipo_features.h"
 
 #include <algorithm>
 #include <cmath>
@@ -442,6 +443,9 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     }
 #endif
 
+#if CHIPO_FACE_PIXEL
+    if (mouth_) lv_obj_add_flag(mouth_, LV_OBJ_FLAG_HIDDEN);  // eyes only
+#endif
     motion_timer_ = lv_timer_create(MotionTimerCallback, kStepPeriodMs, this);
     motion_period_ms_ = kStepPeriodMs;
     if (motion_timer_ == nullptr) {
@@ -1364,6 +1368,44 @@ void ChipoFace::Step(uint32_t now_ms) {
     layout.face_dy = Round16(face_y_ + sway - glasses_t_ * 36.0f * fs_);
     UpdateGlasses(layout, dt);
     UpdateRoad(dt, now_ms);
+#if CHIPO_FACE_PIXEL
+    {
+        // Eyes only, in big square pixels: everything snaps to a grid, so the screen repaints only when an eye moves
+        // a whole cell (a smooth float animation would repaint it on every step).
+        const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+        auto snap = [cell](int v) { return static_cast<int16_t>(((v + (v >= 0 ? cell / 2 : -cell / 2)) / cell) * cell); };
+        if (layout.eye_arc != 0) {  // happy / sleepy arcs become squinted lines
+            const int old_h = layout.eye_h, old_rh = layout.right_eye_h;
+            layout.eye_h = static_cast<int16_t>(cell);
+            layout.right_eye_h = static_cast<int16_t>(cell);
+            layout.eye_y = static_cast<int16_t>(layout.eye_y + (old_h - layout.eye_h) / 2);
+            layout.right_eye_y = static_cast<int16_t>(layout.right_eye_y + (old_rh - layout.right_eye_h) / 2);
+            layout.eye_arc = 0;
+        }
+        // While talking the eyes squash one cell with the voice, sampled every 160 ms so it does not flicker.
+        if (now_ms >= pixel_bob_next_ms_) {
+            pixel_bob_next_ms_ = now_ms + 160;
+            pixel_bob_ = shown == State::Speaking && layout.mouth_h > Round16(10.0f * fs_);
+        }
+        const bool talk_bob = pixel_bob_ && shown == State::Speaking;
+        layout.eye_w = std::max<int16_t>(cell * 2, snap(layout.eye_w));
+        layout.eye_h = std::max<int16_t>(cell, snap(layout.eye_h));
+        layout.right_eye_h = std::max<int16_t>(cell, snap(layout.right_eye_h));
+        layout.eye_y = snap(layout.eye_y);
+        layout.right_eye_y = snap(layout.right_eye_y);
+        layout.left_eye_x = snap(layout.left_eye_x);
+        layout.right_eye_x = snap(layout.right_eye_x);
+        layout.face_dx = snap(layout.face_dx);
+        layout.face_dy = snap(layout.face_dy);
+        if (talk_bob) {  // squash the eyes one cell (only a thin strip repaints, a hop would repaint both eyes)
+            layout.eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.eye_h - cell));
+            layout.right_eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.right_eye_h - cell));
+        }
+        layout.pupils_visible = layout.right_pupil_visible = false;
+        layout.brows_visible = false;
+        layout.blush_visible = false;
+    }
+#endif
     ApplyLayout(layout);
 
     UpdateDots(now_ms, shown == State::Thinking && mood == Mood::Normal);
@@ -1673,6 +1715,22 @@ void ChipoFace::ApplyLayout(const Layout& l) {
         // Cute skin: the mouth is a pink smile and the eyes lilac; the state colour tints them (about a third)
         // so LISTENING / THINKING / ERROR / the emotions still read, and keeps the soft halo around them.
         lv_obj_set_style_bg_color(bowl_, (IsDefaultGlow(l.glow_rgb) ? lv_color_hex(kMouthLip) : lv_color_mix(color, lv_color_hex(kMouthLip), 80)), LV_PART_MAIN);
+#if CHIPO_FACE_PIXEL
+        {
+            const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+            const lv_color_t eye = l.ring ? (IsDefaultGlow(l.glow_rgb) ? lv_color_hex(kRingCyan) : color)
+                                          : (IsDefaultGlow(l.glow_rgb) ? lv_color_hex(kEyeLilac) : lv_color_mix(color, lv_color_hex(kEyeLilac), 70));
+            for (lv_obj_t* o : {left_eye_, right_eye_}) {
+                lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+                lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, LV_PART_MAIN);
+                lv_obj_set_style_bg_color(o, eye, LV_PART_MAIN);
+                lv_obj_set_style_radius(o, cell / 2, LV_PART_MAIN);
+            }
+        }
+    }
+    if (false) {
+        const lv_color_t color = lv_color_hex(l.glow_rgb);  // the original look, kept for CHIPO_FACE_PIXEL 0
+#endif
         for (lv_obj_t* o : {left_eye_, right_eye_}) {  // a coloured ring tells the state; plain lilac when calm
             lv_obj_set_style_border_width(o, l.ring ? S(5) : 0, LV_PART_MAIN);
             lv_obj_set_style_border_color(o, IsDefaultGlow(l.glow_rgb) ? lv_color_hex(kRingCyan) : color, LV_PART_MAIN);
@@ -1738,7 +1796,7 @@ void ChipoFace::ApplyLayout(const Layout& l) {
          l.right_eye_x != a.right_eye_x)) {
         // A soft coloured halo that grows with the face: the shadow glow cannot be scaled up (big software
         // shadows stall the renderer), so on bigger panels this flat disc carries the state colour.
-        const bool on = l.ring && l.eye_arc == 0;
+        const bool on = !CHIPO_FACE_PIXEL && l.ring && l.eye_arc == 0;
         const int g = S(4) + static_cast<int>(static_cast<float>(l.glow_w) * 0.35f);  // a soft rim, not a big blob
         const int base = std::min<int>(255, l.glow_opa * 255 / 100);
         const int16_t hs[2] = {l.eye_h, l.right_eye_h};
@@ -2018,6 +2076,9 @@ ChipoFace::DebugInfo ChipoFace::Debug() const {
     d.emotion = shown_emotion_;
     d.right_eye_h = design(applied_.right_eye_h);
     d.glow_rgb = applied_.glow_rgb;
+    d.px_eye_w = applied_.eye_w;
+    d.px_eye_h = applied_.eye_h;
+    d.px_right_eye_h = applied_.right_eye_h;
     d.gyro_available = gyro_.output().available;
     d.gyro_spinning = gyro_.output().spinning;
     d.drive_mode = drive_mode_;

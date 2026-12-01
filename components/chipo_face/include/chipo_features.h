@@ -8,3 +8,10 @@
 #ifndef CHIPO_LITE
 #define CHIPO_LITE 1
 #endif
+
+// Face look. CHIPO_FACE_PIXEL 1 (default with the lite profile): eyes only, no pupils, mouth or brows, drawn as big
+// square "pixels" that snap to a grid, so the screen repaints rarely and the animation is cheap.
+// CHIPO_FACE_PIXEL 0: the original animated face. Both live in chipo_face.cpp.
+#ifndef CHIPO_FACE_PIXEL
+#define CHIPO_FACE_PIXEL CHIPO_LITE
+#endif
