@@ -40,3 +40,7 @@
 
 ## 0.7.15 — nivel de pie: el número vuelve a 0 de lado
 - A petición del usuario, el número del nivel de pie es el error respecto al borde más cercano: 0° de pie, sube hasta 45° y vuelve a 0° cuando CHIPO queda apoyado de lado (como el iPhone). La barra sigue el horizonte real sin saltos.
+
+## 0.7.16 — menos trabajo con las apps cerradas
+- Al cerrar una app ya se libera todo (lienzo, horizonte, menú), el acelerómetro vuelve a su ritmo normal y la cara se vuelve a dibujar. Nuevo: con nada abierto y nada desvaneciéndose, el temporizador de CHIPO TOOLS pasa de 20 a 4 pasos por segundo.
+- Los temporizadores, el pomodoro y el reloj de mesa siguen corriendo en segundo plano a propósito (si no, no sonarían); "Parar" en el panel los apaga.

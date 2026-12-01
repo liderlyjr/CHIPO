@@ -186,6 +186,7 @@ private:
     // Manual spirit-level zero, captured by tapping the screen while it rests on a flat surface.
     float level_zero_x_ = 0.0f, level_zero_y_ = 0.0f;
     bool level_calibrated_ = false;
+    uint32_t tick_ms_ = 50;            // current period of timer_
     float vert_zero_deg_ = 0.0f;       // standing-up level: the edge angle recorded as "level"
     bool vert_calibrated_ = false;
     bool level_calibrating_ = false;
