@@ -1,0 +1,44 @@
+// Pixel-art face (CHIPO_FACE_PIXEL=1): eyes only, everything snapped to a grid, and the screen barely repaints.
+#include <cmath>
+#include <cstdio>
+#include "chipo_face.h"
+static int g_failures = 0;
+#define CHECK(cond, ...) do { if (!(cond)) { ++g_failures; std::printf("FAIL line %d: ", __LINE__); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
+static uint32_t g_now = 1000;
+static uint32_t FakeTick() { return g_now; }
+static uint8_t g_buf[480 * 40 * 4];
+static long g_px = 0;
+static void Flush(lv_display_t* d, const lv_area_t* a, uint8_t*) { g_px += (long)(a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1); lv_display_flush_ready(d); }
+using State = ChipoFace::State;
+int main() {
+    static_assert(CHIPO_FACE_PIXEL == 1, "this test is for the pixel face");
+    lv_init();
+    lv_tick_set_cb(FakeTick);
+    lv_display_t* d = lv_display_create(480, 480);
+    lv_display_set_buffers(d, g_buf, nullptr, sizeof(g_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(d, Flush);
+    ChipoFace f;
+    f.SetIdleQuirks(false);
+    CHECK(f.Start(lv_screen_active()), "Start");
+    const State states[] = {State::Idle, State::Listening, State::Thinking, State::Speaking, State::Connecting, State::Error, State::Sleep};
+    for (State s : states) {
+        f.SetState(s);
+        for (int i = 0; i < 200; ++i) {
+            g_now += 40;
+            f.Step(g_now);
+            lv_timer_handler();
+            const auto dbg = f.Debug();
+            const int cell = std::max(4, static_cast<int>(std::lround(dbg.face_scale * 6.0f)));
+            CHECK(dbg.px_eye_w % cell == 0 && dbg.px_eye_h % cell == 0 && dbg.px_right_eye_h % cell == 0,
+                  "state %d step %d: eye %dx%d not on the %d px grid", static_cast<int>(s), i, dbg.px_eye_w, dbg.px_eye_h, cell);
+            CHECK(dbg.px_eye_h >= cell, "eyes never vanish");
+        }
+        g_px = 0;
+        for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+        std::printf("state %d: %ld px per step\n", static_cast<int>(s), g_px / 100);
+        if (s == State::Idle) CHECK(g_px / 100 < 6000, "idle pixel face repaints too much: %ld", g_px / 100);
+    }
+    f.Stop();
+    std::printf(g_failures ? "FACE PIXEL TESTS FAILED\n" : "ALL FACE PIXEL TESTS PASSED\n");
+    return g_failures ? 1 : 0;
+}

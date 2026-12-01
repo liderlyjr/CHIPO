@@ -24,7 +24,7 @@
 - Medido en PC (tests/host/measure_face.cpp, ahora con tiempo de CPU): pintar la cara cuesta ~0,1 ms por paso en PC en el peor estado, y quitar los degradados no cambia nada; el lag de la cara no viene del dibujo de LVGL. Falta un registro serie en la placa para localizarlo.
 
 ## 0.7.11 — CHIPO lite
-- Interruptor `CHIPO_LITE` (components/chipo_tools/include/chipo_features.h). En 1 (por defecto) solo arrancan: cara + XiaoZhi, nivel, gravedad, horizonte, pizarra, modos de hora (hora, noche, pomodoro, temporizador, cronómetro), ajustes (pulsación larga: mantiene la placa despierta con un temporizador en marcha) y las actualizaciones OTA. No se inician: clima, modo conducción, Home Assistant, dados/moneda/lámpara, mascota, recordatorios, sonidos ambiente, escenas. El lanzador y el panel solo muestran lo que está activo.
+- Interruptor `CHIPO_LITE` (components/chipo_face/include/chipo_features.h). En 1 (por defecto) solo arrancan: cara + XiaoZhi, nivel, gravedad, horizonte, pizarra, modos de hora (hora, noche, pomodoro, temporizador, cronómetro), ajustes (pulsación larga: mantiene la placa despierta con un temporizador en marcha) y las actualizaciones OTA. No se inician: clima, modo conducción, Home Assistant, dados/moneda/lámpara, mascota, recordatorios, sonidos ambiente, escenas. El lanzador y el panel solo muestran lo que está activo.
 - Para restaurar todo: `CHIPO_LITE 0`. Nada del código se ha borrado. La versión completa sigue publicada como v0.7.10.
 - Nivel de pie: con CHIPO de pie (o apoyado en un lateral) el nivel muestra una barra que marca la horizontal del mundo respecto al borde más cercano, con los grados; verde al nivelar. Plano sigue siendo la burbuja.
 
@@ -44,3 +44,9 @@
 ## 0.7.16 — menos trabajo con las apps cerradas
 - Al cerrar una app ya se libera todo (lienzo, horizonte, menú), el acelerómetro vuelve a su ritmo normal y la cara se vuelve a dibujar. Nuevo: con nada abierto y nada desvaneciéndose, el temporizador de CHIPO TOOLS pasa de 20 a 4 pasos por segundo.
 - Los temporizadores, el pomodoro y el reloj de mesa siguen corriendo en segundo plano a propósito (si no, no sonarían); "Parar" en el panel los apaga.
+
+## 0.7.17 — cara pixel art (solo ojos)
+- Con el perfil lite, la cara son solo dos ojos de bloque en píxeles grandes (cuadrícula de ~14 px a 480×480): sin pupilas, boca, cejas, mejillas ni halos. Todo se ajusta a la cuadrícula, así que la pantalla solo se repinta cuando un ojo se mueve una celda entera.
+- Estados: reposo (lila, parpadeo, mirada), escuchando (cian), pensando (entrecerrados + tres puntos), hablando (los ojos se aplastan una celda al ritmo de la voz), error (rojo), dormido (rayas). Las caras felices o dormidas pasan a rayas.
+- Repintado medido en PC (px por paso): reposo ~5000, escuchando ~800 (antes ~18700), pensando ~450 (antes ~13800), hablando ~3300.
+- La cara original sigue en el código: `CHIPO_FACE_PIXEL 0` en components/chipo_face/include/chipo_features.h (el interruptor `CHIPO_LITE` ahora vive ahí también).
