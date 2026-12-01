@@ -96,7 +96,7 @@ g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_FACE_PIXEL=1 $LVFL
 "$OUT/test_face_pixel"
 
 echo "== CHIPO DRIVE on the face (voice on/off, sunglasses, reactions only in the mode)"
-g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_DRIVE_DEBUG_LOG=0 $LVFLAGS -Itests/host/stub $DINC -w \
+g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_DRIVE_DEBUG_LOG=0 -DCHIPO_FACE_PIXEL=0 $LVFLAGS -Itests/host/stub $DINC -w \
     tests/host/test_drive.cpp components/chipo_face/chipo_face.cpp components/chipo_face/chipo_fx.cpp components/chipo_face/chipo_fx_logic.cpp components/chipo_face/chipo_audio_level.cpp components/chipo_face/chipo_tilt.cpp \
     components/chipo_face/chipo_gyro.cpp components/chipo_drive/chipo_drive.cpp \
     components/chipo_drive/chipo_drive_motion.cpp components/chipo_drive/chipo_drive_voice.cpp \

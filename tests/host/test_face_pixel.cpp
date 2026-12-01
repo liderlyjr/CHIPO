@@ -38,6 +38,29 @@ int main() {
         std::printf("state %d: %ld px per step\n", static_cast<int>(s), g_px / 100);
         if (s == State::Idle) CHECK(g_px / 100 < 9000, "idle pixel face repaints too much: %ld", g_px / 100);
     }
+    {   // car mode: shades, scenery and the wheel react to curves, braking and bumps without flooding the display
+        f.SetState(State::Idle);
+        f.SetDriveMode(true);
+        for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }  // shades slide in
+        CHECK(f.DriveMode(), "drive mode on");
+        g_px = 0;
+        long worst = 0;
+        for (int i = 0; i < 300; ++i) {
+            f.SetDriveLean(std::sin(static_cast<float>(i) * 0.05f));
+            if (i % 60 == 10) f.DriveReact(ChipoFace::DriveReaction::Brake, 0.8f);
+            if (i % 60 == 30) f.DriveReact(ChipoFace::DriveReaction::Bump, 0.9f);
+            if (i % 60 == 50) f.DriveReact(ChipoFace::DriveReaction::Accelerate, 0.7f);
+            g_now += 40;
+            const long before = g_px;
+            f.Step(g_now);
+            lv_timer_handler();
+            if (g_px - before > worst) worst = g_px - before;
+        }
+        std::printf("drive: %ld px per step, worst step %ld\n", g_px / 300, worst);
+        CHECK(g_px / 300 < 40000, "drive pixel face repaints too much: %ld", g_px / 300);
+        f.SetDriveMode(false);
+        for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+    }
     f.Stop();
     std::printf(g_failures ? "FACE PIXEL TESTS FAILED\n" : "ALL FACE PIXEL TESTS PASSED\n");
     return g_failures ? 1 : 0;

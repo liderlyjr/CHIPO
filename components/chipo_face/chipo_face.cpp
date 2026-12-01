@@ -371,6 +371,29 @@ bool ChipoFace::Start(lv_obj_t* parent) {
             lv_obj_set_style_bg_opa(piece, LV_OPA_50, LV_PART_MAIN);
             lv_obj_set_style_radius(piece, 3, LV_PART_MAIN);
         }
+#if CHIPO_FACE_PIXEL
+        {   // blocky shades: square lenses, flat colours, the sunset as two solid strips at the bottom of each lens
+            const int pc = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+            lv_obj_set_style_radius(piece, 0, LV_PART_MAIN);
+            if (i < 2) {
+                lv_obj_set_style_bg_grad_dir(piece, LV_GRAD_DIR_NONE, LV_PART_MAIN);
+                lv_obj_set_style_bg_color(piece, lv_color_hex(0x0B1730), LV_PART_MAIN);
+                lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, LV_PART_MAIN);
+                lv_obj_set_style_border_width(piece, std::max(3, pc / 3), LV_PART_MAIN);
+                for (int b = 0; b < 2; ++b) {
+                    lv_obj_t* band = lv_obj_create(piece);
+                    lv_obj_remove_style_all(band);
+                    lv_obj_set_size(band, LV_PCT(100), pc * 2);
+                    lv_obj_align(band, LV_ALIGN_BOTTOM_MID, 0, b == 0 ? -pc * 2 : 0);
+                    lv_obj_set_style_bg_color(band, lv_color_hex(b == 0 ? 0x3B2A6B : 0xFF6A1F), LV_PART_MAIN);
+                    lv_obj_set_style_bg_opa(band, LV_OPA_COVER, LV_PART_MAIN);
+                    MakeInert(band);
+                }
+            } else if (i == 3) {  // the brow bar would double the lens border
+                lv_obj_set_style_bg_opa(piece, LV_OPA_TRANSP, LV_PART_MAIN);
+            }
+        }
+#endif
         MakeInert(piece);
         lv_obj_add_flag(piece, LV_OBJ_FLAG_HIDDEN);
     }
@@ -379,6 +402,7 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     side_lying_ms_ = 0;
     drive_lean_ = drive_lean_cur_ = glasses_t_ = glasses_jolt_ = 0;
     glasses_shown_ = false;
+    pixel_eyes_hidden_ = false;
     for (int& v : glasses_applied_) v = -9999;
     road_speed_ = road_boost_ = road_jolt_ = wheel_angle_ = 0;
     road_phase_ = streak_phase_ = 0;
@@ -473,6 +497,9 @@ void ChipoFace::Stop() {
     if (root_) lv_obj_delete(root_);
     if (road_) lv_obj_delete(road_);
     road_ = wheel_ = sun_ = sun_mask_ = horizon_ = nullptr;
+    for (auto& o : sun_bars_) o = nullptr;
+    for (auto& o : wheel_px_) o = nullptr;
+    wheel_mark_ = nullptr;
     for (auto& o : lane_) o = nullptr;
     for (auto& o : streak_) o = nullptr;
     road_shown_ = false;
@@ -1363,10 +1390,17 @@ void ChipoFace::Step(uint32_t now_ms) {
     }
     layout.face_dx = Round16(face_x_);
     float sway = 0;  // the car rocks the face gently while driving
+#if CHIPO_FACE_PIXEL
+    // A bump hops the whole face one cell; no idle wobble (it would repaint the screen every step).
+    if (drive_mode_) sway = glasses_t_ * (road_jolt_ > 0.5f ? 10.0f * road_jolt_ : 0.0f);
+#else
     if (drive_mode_) sway = glasses_t_ * (2.0f * std::sin(static_cast<float>(now_ms) * 0.0022f) + road_jolt_ * 3.0f);
+#endif
     // Driving: the face rides a little higher so the sunset sits below the mouth, not behind it.
     layout.face_dy = Round16(face_y_ + sway - glasses_t_ * 36.0f * fs_);
+#if !CHIPO_FACE_PIXEL
     UpdateGlasses(layout, dt);
+#endif
     UpdateRoad(dt, now_ms);
 #if CHIPO_FACE_PIXEL
     {
@@ -1403,6 +1437,12 @@ void ChipoFace::Step(uint32_t now_ms) {
             pixel_bob_ = shown == State::Speaking && layout.mouth_h > Round16(10.0f * fs_);
         }
         const bool talk_bob = pixel_bob_ && shown == State::Speaking;
+        if (drive_mode_) {
+            // In the car the face stays put (moving it repaints the whole screen); curves, braking and bumps show in the
+            // wheel, the road, the speed streaks and a hop of the shades.
+            layout.face_dx = 0;
+            layout.face_dy = 0;
+        }
         layout.eye_w = std::max<int16_t>(cell * 2, snap(layout.eye_w));
         layout.eye_h = std::max<int16_t>(cell, snap(layout.eye_h));
         layout.right_eye_h = std::max<int16_t>(cell, snap(layout.right_eye_h));
@@ -1419,6 +1459,17 @@ void ChipoFace::Step(uint32_t now_ms) {
         layout.pupils_visible = layout.right_pupil_visible = false;
         layout.brows_visible = false;
         layout.blush_visible = false;
+        UpdateGlasses(layout, dt);  // after the snapping: the shades sit on the same grid as the eyes
+        {   // the opaque shades cover the eyes: hide them, so a blink under the glasses does not repaint the lenses
+            const bool cover = glasses_t_ > 0.97f;
+            if (cover != pixel_eyes_hidden_) {
+                pixel_eyes_hidden_ = cover;
+                for (lv_obj_t* eye : {left_eye_, right_eye_}) {
+                    if (cover) lv_obj_add_flag(eye, LV_OBJ_FLAG_HIDDEN);
+                    else lv_obj_remove_flag(eye, LV_OBJ_FLAG_HIDDEN);
+                }
+            }
+        }
     }
 #endif
     ApplyLayout(layout);
@@ -1467,14 +1518,50 @@ void ChipoFace::UpdateGlasses(const Layout& l, float dt) {
     } else {
         e = p * p * (3.0f - 2.0f * p);
     }
-    const int dy = Round16((-(1.0f - e) * kGlassesTravel + glasses_jolt_ * 7.0f) * fs_);
-    const int dx = Round16(drive_lean_cur_ * 4.0f * fs_);
+    int dy = Round16((-(1.0f - e) * kGlassesTravel + glasses_jolt_ * 7.0f) * fs_);
+    int dx = Round16(drive_lean_cur_ * 4.0f * fs_);
+#if CHIPO_FACE_PIXEL
+    const int pcell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+    auto psnap = [pcell](int v) { return ((v + (v >= 0 ? pcell / 2 : -pcell / 2)) / pcell) * pcell; };
+    dx = 0;  // curves show in the wheel and the road; shifting both lenses sideways repainted ~70000 pixels
+    dy = psnap(dy);
+#endif
     const int key[4] = {l.eye_w, l.left_eye_x, dx, dy};
     bool same = true;
     for (int i = 0; i < 4; ++i) same = same && key[i] == glasses_applied_[i];
     if (same) return;
     for (int i = 0; i < 4; ++i) glasses_applied_[i] = key[i];
 
+#if CHIPO_FACE_PIXEL
+    {
+        const int c = pcell;
+        const int lens_h = 9 * c;   // the eyes are hidden under the shades, so they need not cover them
+        const int lens_w = 12 * c;
+        const int gap = 5 * c;
+        const int lens_y = psnap(S(kEyeCenterY)) - lens_h / 2 - 2 * c + dy;  // a little higher: room for the sun below
+        const int left_x = psnap(S(kCenterX)) - gap / 2 - lens_w + dx;
+        const int right_x = psnap(S(kCenterX)) + gap / 2 + dx;
+        const int bar_h = std::max(3, c / 2);
+        const int bar_y = lens_y + 2 * c;
+        lv_obj_set_size(glasses_[0], lens_w, lens_h);
+        lv_obj_set_pos(glasses_[0], left_x, lens_y);
+        lv_obj_set_size(glasses_[1], lens_w, lens_h);
+        lv_obj_set_pos(glasses_[1], right_x, lens_y);
+        lv_obj_set_size(glasses_[2], gap + c, bar_h);  // bridge
+        lv_obj_set_pos(glasses_[2], left_x + lens_w - c / 2, bar_y);
+        lv_obj_set_size(glasses_[3], 1, 1);
+        lv_obj_set_pos(glasses_[3], left_x, lens_y);
+        lv_obj_set_size(glasses_[4], 2 * c, bar_h);  // arms
+        lv_obj_set_pos(glasses_[4], left_x - c * 3 / 2, bar_y);
+        lv_obj_set_size(glasses_[5], 2 * c, bar_h);
+        lv_obj_set_pos(glasses_[5], right_x + lens_w - c / 2, bar_y);
+        lv_obj_set_size(glasses_[6], 2 * c, c);  // glints
+        lv_obj_set_pos(glasses_[6], left_x + c, lens_y + c);
+        lv_obj_set_size(glasses_[7], 2 * c, c);
+        lv_obj_set_pos(glasses_[7], right_x + c, lens_y + c);
+        return;
+    }
+#endif
     const int kPad = S(12);       // lens margin around the eye
     const int kLensH = S(82);
     const int lens_w = l.eye_w + 2 * kPad;
@@ -1518,7 +1605,7 @@ void ChipoFace::CreateRoad(lv_obj_t* parent) {
         lv_obj_remove_style_all(o);
         lv_obj_set_style_bg_color(o, lv_color_hex(color), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_radius(o, 3, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, CHIPO_FACE_PIXEL ? 0 : 3, LV_PART_MAIN);
         MakeInert(o);
     };
     // Synthwave scenery (AMOLED: true black ground, saturated neon): a half sun sets on a glowing horizon.
@@ -1555,6 +1642,35 @@ void ChipoFace::CreateRoad(lv_obj_t* parent) {
         lv_obj_set_style_shadow_width(horizon_, 14, LV_PART_MAIN);
         lv_obj_set_style_shadow_opa(horizon_, LV_OPA_70, LV_PART_MAIN);
     }
+#if CHIPO_FACE_PIXEL
+    {   // pixel scenery: the sun is a stack of bars (a half disc), the horizon a flat line, no gradients or glow
+        const int pc = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+        if (sun_ != nullptr) lv_obj_add_flag(sun_, LV_OBJ_FLAG_HIDDEN);
+        if (sun_mask_ != nullptr) lv_obj_add_flag(sun_mask_, LV_OBJ_FLAG_HIDDEN);
+        if (horizon_ != nullptr) {
+            lv_obj_set_style_radius(horizon_, 0, LV_PART_MAIN);
+            lv_obj_set_style_shadow_width(horizon_, 0, LV_PART_MAIN);
+            lv_obj_set_size(horizon_, w - 2 * pc, std::max(3, pc / 3));
+            lv_obj_set_pos(horizon_, pc, horizon_y);
+        }
+        const uint32_t cols[5] = {0xFFD23F, 0xFFB13F, 0xFF8A5C, 0xFF5CA8, 0xFF2E93};
+        const float r = sun_d / 2.0f;
+        for (int k = 0; k < 5; ++k) {
+            lv_obj_t* bar = lv_obj_create(road_);
+            sun_bars_[k] = bar;
+            if (bar == nullptr) continue;
+            lv_obj_remove_style_all(bar);
+            const float dyc = static_cast<float>((5 - k) * pc) - pc / 2.0f;
+            const float half = std::sqrt(std::max(0.0f, r * r - dyc * dyc));
+            const int bw = std::max(2 * pc, static_cast<int>(std::lround(2.0f * half / pc)) * pc);
+            lv_obj_set_size(bar, bw, pc - 2);
+            lv_obj_set_pos(bar, (w - bw) / 2, horizon_y - (5 - k) * pc);
+            lv_obj_set_style_bg_color(bar, lv_color_hex(cols[k]), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, LV_PART_MAIN);
+            MakeInert(bar);
+        }
+    }
+#endif
     for (auto& o : lane_) dash(o, 0x7FF3FF);   // neon cyan lane dashes
     for (auto& o : streak_) dash(o, 0xFF5CC8); // pink speed streaks
     // Steering wheel: only its top edge shows at the bottom of the screen; the orange marker at 12
@@ -1577,8 +1693,49 @@ void ChipoFace::CreateRoad(lv_obj_t* parent) {
         lv_obj_set_style_arc_rounded(wheel_, true, LV_PART_INDICATOR);
         lv_obj_set_style_bg_opa(wheel_, LV_OPA_TRANSP, LV_PART_KNOB);
         lv_obj_set_style_pad_all(wheel_, 0, LV_PART_KNOB);
+#if CHIPO_FACE_PIXEL
+        lv_obj_set_style_arc_width(wheel_, std::max(4, static_cast<int>(std::lround(fs_ * 6.0f))), LV_PART_MAIN);
+        lv_obj_set_style_arc_width(wheel_, std::max(4, static_cast<int>(std::lround(fs_ * 6.0f))), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_rounded(wheel_, false, LV_PART_MAIN);
+        lv_obj_set_style_arc_rounded(wheel_, false, LV_PART_INDICATOR);
+#endif
         MakeInert(wheel_);
     }
+#if CHIPO_FACE_PIXEL
+    if (wheel_ != nullptr) {   // the arc stays as a hidden placeholder; the pixel ring replaces it
+        lv_obj_add_flag(wheel_, LV_OBJ_FLAG_HIDDEN);
+        const int c = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+        const float cx = w / 2.0f, cy = static_cast<float>(h + 47), ro = 105.0f, ri = ro - c;  // top of the ring at h - 58
+        int n = 0;
+        auto block = [&](int x, int y, int bw, int bh, uint32_t color) -> lv_obj_t* {
+            lv_obj_t* o = lv_obj_create(road_);
+            if (o == nullptr) return nullptr;
+            lv_obj_remove_style_all(o);
+            lv_obj_set_size(o, std::max(1, bw), std::max(1, bh));
+            lv_obj_set_pos(o, x, y);
+            lv_obj_set_style_bg_color(o, lv_color_hex(color), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
+            MakeInert(o);
+            return o;
+        };
+        for (int row = 0; row < 7 && n < 13; ++row) {
+            const int y = h - 58 + row * c;
+            if (y >= h) break;
+            const float dy = cy - (static_cast<float>(y) + c / 2.0f);
+            if (dy >= ro) continue;
+            const float oh = std::sqrt(std::max(0.0f, ro * ro - dy * dy));
+            const float ih = dy < ri ? std::sqrt(std::max(0.0f, ri * ri - dy * dy)) : 0.0f;
+            const int xo = static_cast<int>(std::lround(oh / c)) * c, xi = static_cast<int>(std::lround(ih / c)) * c;
+            if (xi <= 0) {
+                wheel_px_[n++] = block(static_cast<int>(cx) - xo, y, 2 * xo, c, 0x2B3644);
+            } else {
+                wheel_px_[n++] = block(static_cast<int>(cx) - xo, y, xo - xi, c, 0x2B3644);
+                wheel_px_[n++] = block(static_cast<int>(cx) + xi, y, xo - xi, c, 0x2B3644);
+            }
+        }
+        wheel_mark_ = block(static_cast<int>(cx) - c, h - 58, 2 * c, c, 0xFFA23A);
+    }
+#endif
 }
 
 void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
@@ -1603,6 +1760,17 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
     streak_phase_ = std::fmod(streak_phase_ + dt * (0.5f + 1.6f * vigor), 1.0f);
 
     auto place = [&](lv_obj_t* o, RoadPiece& applied, int x, int y, int pw, int ph, int opa) {
+#if CHIPO_FACE_PIXEL
+        {   // everything moves in half-cell steps and is either on or off: the road only repaints when a piece hops
+            const int g = std::max(3, std::max(4, static_cast<int>(std::lround(fs_ * 6.0f))) / 2);
+            auto q = [g](int v) { return v >= 0 ? ((v + g / 2) / g) * g : -(((-v) + g / 2) / g) * g; };
+            x = q(x);
+            y = q(y);
+            if (pw >= g) pw = q(pw);
+            if (ph >= g) ph = q(ph);
+            opa = opa >= 100 ? 255 : 0;
+        }
+#endif
         if (opa < 6) opa = 0;
         opa = (opa / 8) * 8;  // few distinct values: fewer redraws
         if (pw < 1) pw = 1;
@@ -1622,8 +1790,15 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
     };
 
     {   // the scenery fades in with the glasses (few opacity steps: few repaints)
+#if CHIPO_FACE_PIXEL
+        const int opa = fade > 0.97f ? 255 : static_cast<int>(fade * 4.0f) * 64;
+#else
         const int opa = fade > 0.97f ? 255 : (static_cast<int>(fade * 255.0f) / 16) * 16;
+#endif
         if (opa != sun_opa_applied_) {
+            for (lv_obj_t* bar : sun_bars_) {
+                if (bar) lv_obj_set_style_bg_opa(bar, static_cast<lv_opa_t>(opa), LV_PART_MAIN);
+            }
             if (sun_) lv_obj_set_style_bg_opa(sun_, static_cast<lv_opa_t>(opa * 3 / 4), LV_PART_MAIN);
             if (sun_mask_) lv_obj_set_style_bg_opa(sun_mask_, static_cast<lv_opa_t>(opa), LV_PART_MAIN);
             if (horizon_) {
@@ -1634,11 +1809,22 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
         }
     }
     // Lane dashes ahead: they grow and spread as they come towards the car, and swing sideways in curves.
+#if CHIPO_FACE_PIXEL
+    const float y0 = h * 0.78f + 8.0f, y1 = h - 64.0f;   // between the horizon and the wheel
+#else
     const float y0 = h * 0.66f, y1 = h * 0.80f;
+#endif
     for (int i = 0; i < kLaneDashes; ++i) {
+#if CHIPO_FACE_PIXEL
+        // three distinct dashes (the other two repeat them): more would merge into one bar on so little road
+        const float p = std::fmod(road_phase_ + static_cast<float>(i) / 3.0f, 1.0f);
+        const float yy = y0 + p * (y1 - y0) + road_jolt_ * 6.0f;
+        const float dw = 7.0f + p * 14.0f, dh = p > 0.7f ? 14.0f : 7.0f;
+#else
         const float p = std::fmod(road_phase_ + static_cast<float>(i) / kLaneDashes, 1.0f);
         const float yy = y0 + p * p * (y1 - y0) + road_jolt_ * 6.0f;
         const float dw = 4.0f + p * 14.0f, dh = 5.0f + p * 22.0f;
+#endif
         const float cx = w / 2.0f - drive_lean_cur_ * 22.0f * p;
         const float in = p < 0.15f ? p / 0.15f : 1.0f;
         place(lane_[i], road_applied_[i], Round16(cx - dw / 2), Round16(yy), Round16(dw), Round16(dh),
@@ -1659,6 +1845,31 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
     }
     // Steering wheel marker follows the curves.
     if (wheel_ != nullptr) {
+#if CHIPO_FACE_PIXEL
+        // Pixel wheel: a static stepped ring and one block that slides along it with the curves (moving it repaints
+        // only that block; turning the old 210 px arc repainted ~44000 pixels per step).
+        Ease(wheel_angle_, Clamp(drive_lean_cur_ * 35.0f, -40.0f, 40.0f), dt, 0.15f);
+        const int c = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+        const int g = std::max(3, c / 2);
+        const float rm = 105.0f - c / 2.0f, ang = wheel_angle_ * 0.0174533f;
+        auto q = [g](int v) { return ((v + g / 2) / g) * g; };
+        const int mx = q(w / 2 + static_cast<int>(std::lround(rm * std::sin(ang))) - c);
+        const int my = q(h + 47 - static_cast<int>(std::lround(rm * std::cos(ang))) - c / 2);
+        if (wheel_mark_ != nullptr && (mx != wheel_rot_applied_ || my != wheel_y_applied_)) {
+            lv_obj_set_pos(wheel_mark_, mx, my);
+            wheel_rot_applied_ = mx;
+            wheel_y_applied_ = my;
+        }
+        const int popa = fade > 0.5f ? 255 : 0;
+        if (popa != wheel_opa_applied_) {
+            for (lv_obj_t* o : wheel_px_) {
+                if (o) lv_obj_set_style_bg_opa(o, static_cast<lv_opa_t>(popa), LV_PART_MAIN);
+            }
+            if (wheel_mark_) lv_obj_set_style_bg_opa(wheel_mark_, static_cast<lv_opa_t>(popa), LV_PART_MAIN);
+            wheel_opa_applied_ = popa;
+        }
+    }
+#else
         Ease(wheel_angle_, Clamp(drive_lean_cur_ * 35.0f, -40.0f, 40.0f), dt, 0.15f);
         const int rotation = Round16(257.0f + wheel_angle_);
         if (rotation != wheel_rot_applied_) {
@@ -1677,6 +1888,7 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
             wheel_opa_applied_ = opa;
         }
     }
+#endif
 }
 
 void ChipoFace::ApplyLayout(const Layout& l) {
@@ -1834,7 +2046,7 @@ void ChipoFace::ApplyLayout(const Layout& l) {
          l.right_eye_x != a.right_eye_x)) {
         const bool arcs = l.eye_arc != 0;
         for (lv_obj_t* e : {left_eye_, right_eye_}) {
-            if (arcs) lv_obj_add_flag(e, LV_OBJ_FLAG_HIDDEN);
+            if (arcs || (CHIPO_FACE_PIXEL && pixel_eyes_hidden_)) lv_obj_add_flag(e, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_remove_flag(e, LV_OBJ_FLAG_HIDDEN);
         }
         const int d = l.eye_w;

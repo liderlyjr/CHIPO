@@ -794,9 +794,7 @@ constexpr GridItem kLauncherItems[] = {
 // Control panel (swipe down from the top edge): modes and screens that otherwise need a voice command.
 constexpr GridItem kPanelItems[] = {
     {"Noche", 0x7A8CFF, "night"},
-#if !CHIPO_LITE
     {"Drive", 0xFF6B5C, "drive"},
-#endif
     {"Pomodoro", 0xFFB347, "pomodoro"},
     {"Hora", 0x5CF0FF, "clock"}, {"Timer", 0x7CFF9E, "timer"}, {"Crono", 0xFFD166, "stopwatch"},
     {"Parar", 0xFF4F70, "stop"},

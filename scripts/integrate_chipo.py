@@ -619,7 +619,7 @@ replace_once(
     // CHIPO DRIVE (copilot mode for the car). Switched on and off by voice only.
     if (chipo_face_) {
         DisplayLockGuard lock(display);
-        if (lock && !CHIPO_LITE) {
+        if (lock) {  // on in the lite profile too (since 0.7.20)
             chipo_drive_ = std::make_unique<ChipoDrive>();
             ChipoDrive::Hooks hooks;
             // Sounds are clips embedded in the firmware, played through the assistant's own audio path.
