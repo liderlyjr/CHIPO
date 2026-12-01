@@ -1153,10 +1153,13 @@ void ChipoTools::UpdateLevel(uint32_t) {
     Show(lvl_bar_, vert.valid);
     if (vert.valid) {
         Show(lvl_bubble_, false);
-        const float dev = vert.dev_deg - (vert_calibrated_ ? vert_zero_deg_ : 0.0f);
+        const float zero = vert_calibrated_ ? vert_zero_deg_ : 0.0f;
+        float dev = vert.dev_deg - zero;
+        dev -= 90.0f * std::round(dev / 90.0f);
         const bool vlevel = std::fabs(dev) < kLevelOkDeg;
-        // The bar turns against the tilt, like the horizon of a camera: it stays parallel to the real horizon.
-        const int rot = static_cast<int>(std::lround(-dev * 10.0f));
+        // The bar turns against the whole turn of the screen, like the horizon of a camera: it always stays parallel
+        // to the real horizon (no 90 degree jump halfway between two edges); the number is the error from the nearest edge.
+        const int rot = static_cast<int>(std::lround(-(vert.theta_deg - zero) * 10.0f));
         if (rot != lvl_bar_rot_) {
             lvl_bar_rot_ = rot;
             lv_obj_set_style_transform_rotation(lvl_bar_, rot, 0);

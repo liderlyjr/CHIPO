@@ -49,6 +49,7 @@ LevelReading LevelFromAccel(float ax, float ay, float az, bool mirror_x, bool mi
 struct VerticalLevelReading {
     bool valid = false;
     float dev_deg = 0;      // -45..45 away from the nearest edge being horizontal
+    float theta_deg = 0;    // -180..180 full turn of the screen against gravity (0 = upright)
     bool level = false;     // within kLevelOkDeg
 };
 VerticalLevelReading VerticalLevelFromAccel(float ax, float ay, float az);
