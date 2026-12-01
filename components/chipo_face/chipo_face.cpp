@@ -1375,7 +1375,7 @@ void ChipoFace::Step(uint32_t now_ms) {
         const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
         auto snap = [cell](int v) { return static_cast<int16_t>(((v + (v >= 0 ? cell / 2 : -cell / 2)) / cell) * cell); };
         {   // Bigger eyes to use more of the screen: grow outwards (gap kept) and around the vertical centre.
-            constexpr float kPixelEyeScale = 1.15f;
+            constexpr float kPixelEyeScale = 1.0f;
             constexpr float kPixelEyeMaxW = 80.0f;  // design units: both eyes + gap must stay inside the panel
             const float w0 = layout.eye_w;
             const float w1 = std::min(w0 * kPixelEyeScale, kPixelEyeMaxW * fs_);

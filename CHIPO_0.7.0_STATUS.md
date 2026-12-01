@@ -54,3 +54,6 @@
 ## 0.7.18 — ojos un 15 % más grandes y el reloj de mesa ya no atenúa la pantalla
 - Los ojos del modo pixel son un 15 % más grandes (crecen hacia fuera, con el hueco central igual, y con tope de ancho para que los dos ojos quepan en el panel). Sigue todo en la cuadrícula. Repintado en reposo ~7000 px/paso (antes ~5000).
 - Arreglo: con CHIPO tumbado de lado como reloj de mesa (modo hora), el ahorro de pantalla bajaba el brillo al 40 % a los 90 s y al 15 % a los 5 min, y parecía apagado. Ahora el reloj de mesa cuenta como actividad y no atenúa. El modo noche sigue atenuándose como antes.
+
+## 0.7.19 — ojos pixel otra vez al tamaño de la 0.7.17
+- A petición del usuario, los ojos vuelven al tamaño de antes (factor 1,0). Se mantiene el arreglo del reloj de mesa de la 0.7.18. El factor sigue en `kPixelEyeScale` (chipo_face.cpp) por si se quiere probar otro tamaño.
