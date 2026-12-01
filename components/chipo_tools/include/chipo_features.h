@@ -1,0 +1,10 @@
+#pragma once
+// CHIPO build profile.
+//   CHIPO_LITE 1 (default since 0.7.11): face + XiaoZhi, level / gravity / horizon / whiteboard, and the
+//                time modes (clock, night, pomodoro, timer, stopwatch). Everything else is not started.
+//   CHIPO_LITE 0: the full 0.7.10 feature set (weather, car mode, Home Assistant, games, pet, reminders,
+//                ambient sounds, scenes). All of that code is still in the repository: only its start-up is gated.
+// To restore everything set CHIPO_LITE to 0 here (or build with -DCHIPO_LITE=0).
+#ifndef CHIPO_LITE
+#define CHIPO_LITE 1
+#endif

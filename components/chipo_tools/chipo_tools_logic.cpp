@@ -54,6 +54,20 @@ LevelReading LevelFromAccel(float ax, float ay, float az, bool mirror_x, bool mi
     return r;
 }
 
+VerticalLevelReading VerticalLevelFromAccel(float ax, float ay, float az) {
+    VerticalLevelReading r;
+    const float mag = std::sqrt(ax * ax + ay * ay + az * az);
+    if (mag < 0.5f || mag > 1.6f) return r;  // moving: not gravity
+    if (std::fabs(az) / mag > 0.5f) return r;  // screen not vertical enough (flat mode takes over)
+    if (std::sqrt(ax * ax + ay * ay) / mag < 0.8f) return r;
+    // Screen up = sensor -Y, screen right = +X (see GravityBallFromAccel): the upright angle is atan2(ax, -ay).
+    const float theta = std::atan2(ax, -ay) * 57.29578f;
+    r.dev_deg = theta - 90.0f * std::round(theta / 90.0f);
+    r.valid = true;
+    r.level = std::fabs(r.dev_deg) < kLevelOkDeg;
+    return r;
+}
+
 // ---- Gravitysphere -----------------------------------------------------------------------------------------------
 GravityBallDelta GravityBallFromAccel(float accel_x_mps2, float accel_y_mps2) {
     // The display is rotated 90 degrees from the QMI8658 board: screen right = sensor +X, screen up = sensor -Y

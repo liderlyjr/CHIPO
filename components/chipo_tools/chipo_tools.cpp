@@ -268,8 +268,8 @@ void ChipoTools::Build(int w, int h) {
     lvl_ = Plain(root_, w, h);
     lvl_ring_ = Circle(lvl_, d, 0x000000, LV_OPA_TRANSP, kLilac, 3, LV_OPA_70);
     lv_obj_align(lvl_ring_, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_t* inner = Circle(lvl_, d / 2, 0x000000, LV_OPA_TRANSP, kLilac, 2, LV_OPA_30);
-    lv_obj_align(inner, LV_ALIGN_CENTER, 0, 0);
+    lvl_inner_ = Circle(lvl_, d / 2, 0x000000, LV_OPA_TRANSP, kLilac, 2, LV_OPA_30);
+    lv_obj_align(lvl_inner_, LV_ALIGN_CENTER, 0, 0);
     for (int i = 0; i < 2; ++i) {
         lvl_cross_[i] = Plain(lvl_, i == 0 ? d : 2, i == 0 ? 2 : d);
         lv_obj_set_style_bg_color(lvl_cross_[i], lv_color_hex(kLilac), 0);
@@ -280,6 +280,14 @@ void ChipoTools::Build(int w, int h) {
     lv_obj_align(lvl_target_, LV_ALIGN_CENTER, 0, 0);
     lvl_bubble_ = Circle(lvl_, side / 8, kLilac, LV_OPA_80, kPaleLilac, 3, LV_OPA_COVER);
     lv_obj_align(lvl_bubble_, LV_ALIGN_CENTER, 0, 0);
+    lvl_bar_ = Plain(lvl_, side - 60, 8);
+    lv_obj_set_style_radius(lvl_bar_, 4, 0);
+    lv_obj_set_style_bg_color(lvl_bar_, lv_color_hex(kLilac), 0);
+    lv_obj_set_style_bg_opa(lvl_bar_, LV_OPA_COVER, 0);
+    lv_obj_align(lvl_bar_, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_transform_pivot_x(lvl_bar_, (side - 60) / 2, 0);
+    lv_obj_set_style_transform_pivot_y(lvl_bar_, 4, 0);
+    Show(lvl_bar_, false);
     lvl_angle_ = Label(lvl_, font_big_, kPaleLilac);
     lv_obj_align(lvl_angle_, LV_ALIGN_CENTER, 0, d / 2 - 52);
     Show(lvl_, false);
@@ -775,15 +783,24 @@ struct GridItem { const char* label; uint32_t color; const char* id; };
 // Launcher (button): the sensor tools first, then the other CHIPO apps (opened through the open_app hook).
 constexpr GridItem kLauncherItems[] = {
     {"Nivel", 0x5CF0FF, "level"}, {"Gravedad", 0xFF6FB5, "gravity"}, {"Horizonte", 0x1FA9D8, "horizon"}, {"Pizarra", 0xFFB347, "canvas"},
+#if !CHIPO_LITE
     {"Clima", 0x7CFF9E, "weather"}, {"Ajustes", 0xC9A6FF, "settings"}, {"Dados", 0xFFD166, "dice"}, {"Moneda", 0xE2C8FF, "coin"},
+#endif
 };
 // Control panel (swipe down from the top edge): modes and screens that otherwise need a voice command.
 constexpr GridItem kPanelItems[] = {
-    {"Noche", 0x7A8CFF, "night"}, {"Drive", 0xFF6B5C, "drive"}, {"Pomodoro", 0xFFB347, "pomodoro"},
+    {"Noche", 0x7A8CFF, "night"},
+#if !CHIPO_LITE
+    {"Drive", 0xFF6B5C, "drive"},
+#endif
+    {"Pomodoro", 0xFFB347, "pomodoro"},
     {"Hora", 0x5CF0FF, "clock"}, {"Timer", 0x7CFF9E, "timer"}, {"Crono", 0xFFD166, "stopwatch"},
-    {"Parar", 0xFF4F70, "stop"}, {"Visual", 0xC9A6FF, "visualizer"}, {"Acuario", 0x1FA9D8, "aquarium"},
+    {"Parar", 0xFF4F70, "stop"},
+#if !CHIPO_LITE
+    {"Visual", 0xC9A6FF, "visualizer"}, {"Acuario", 0x1FA9D8, "aquarium"},
     {"Lava", 0xFF6FB5, "lava"}, {"Baila", 0xE2C8FF, "dance"}, {"Lluvia", 0x8FB8FF, "rain"},
     {"Fuego", 0xFF8A3D, "fire"}, {"Ruido", 0xB0B8C8, "noise"}, {"Luz", 0xFFF2A8, "lamp"},
+#endif
 };
 }  // namespace
 
@@ -1116,6 +1133,27 @@ void ChipoTools::UpdateLevel(uint32_t) {
     const float zero_y = level_calibrated_ ? level_zero_y_ * mag : 0.0f;
     level_ = LevelFromAccel(ax_ - zero_x, ay_ - zero_y, az_,
                             CHIPO_LEVEL_MIRROR_X != 0, CHIPO_LEVEL_MIRROR_Y != 0);
+    const VerticalLevelReading vert = level_.flat ? VerticalLevelReading{} : VerticalLevelFromAccel(ax_, ay_, az_);
+    const bool flat_view = !vert.valid;
+    for (lv_obj_t* o : {lvl_ring_, lvl_inner_, lvl_cross_[0], lvl_cross_[1], lvl_target_}) Show(o, flat_view);
+    Show(lvl_bar_, vert.valid);
+    if (vert.valid) {
+        Show(lvl_bubble_, false);
+        const int rot = static_cast<int>(std::lround(vert.dev_deg * 10.0f));
+        if (rot != lvl_bar_rot_) {
+            lvl_bar_rot_ = rot;
+            lv_obj_set_style_transform_rotation(lvl_bar_, rot, 0);
+        }
+        lv_obj_set_style_bg_color(lvl_bar_, lv_color_hex(vert.level ? kGreen : kLilac), 0);
+        if (level_calibrating_) {
+            lv_label_set_text(caption_, "CALIBRANDO...");
+        } else {
+            lv_label_set_text(caption_, vert.level ? "Nivelado" : "Nivel (de pie)");
+            std::snprintf(buf, sizeof buf, "%.1f grados", static_cast<double>(std::fabs(vert.dev_deg)));
+            lv_label_set_text(lvl_angle_, buf);
+        }
+        return;
+    }
     const int side = std::min(w_, h_);
     const float radius = static_cast<float>(side - 120) / 2.0f - static_cast<float>(side / 8) / 2.0f - 6.0f;
     const float tx = level_.flat ? level_.x * radius : 0.0f;
@@ -1130,7 +1168,7 @@ void ChipoTools::UpdateLevel(uint32_t) {
         lv_label_set_text(caption_, "CALIBRANDO...");
         lv_label_set_text(lvl_angle_, "Mantén CHIPO quieto");
     } else if (!level_.flat) {
-        lv_label_set_text(caption_, "Ponme plano sobre la mesa");
+        lv_label_set_text(caption_, "Ponme plano o de pie");
         lv_label_set_text(lvl_angle_, "");
     } else {
         lv_label_set_text(caption_, level_.level ? "Nivelado" : (level_calibrated_ ? "Nivel - calibrado" : "Nivel"));

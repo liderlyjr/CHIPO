@@ -1,4 +1,5 @@
 #pragma once
+#include "chipo_features.h"
 
 #include <array>
 #include <cstddef>
@@ -176,6 +177,9 @@ private:
     lv_obj_t* lvl_cross_[2] = {};
     lv_obj_t* lvl_target_ = nullptr;
     lv_obj_t* lvl_angle_ = nullptr;
+    lv_obj_t* lvl_inner_ = nullptr;
+    lv_obj_t* lvl_bar_ = nullptr;  // standing-up level: the world's horizontal line
+    int lvl_bar_rot_ = 1 << 20;
     float ax_ = 0, ay_ = 0, az_ = 1;
     bool have_accel_ = false;
     LevelReading level_{};

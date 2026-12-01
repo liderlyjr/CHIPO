@@ -337,7 +337,7 @@ replace_once(
     // CHIPO weather screen: opens on a voice question or a tap, drawn above the face.
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_weather_ = std::make_unique<ChipoWeather>();
             if (!chipo_weather_->Start(lv_screen_active())) {
                 chipo_weather_.reset();
@@ -619,7 +619,7 @@ replace_once(
     // CHIPO DRIVE (copilot mode for the car). Switched on and off by voice only.
     if (chipo_face_) {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_drive_ = std::make_unique<ChipoDrive>();
             ChipoDrive::Hooks hooks;
             // Sounds are clips embedded in the firmware, played through the assistant's own audio path.
@@ -644,7 +644,7 @@ replace_once(
     // CHIPO Home Assistant (only active when the address and token are stored in NVS; otherwise off).
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_ha_ = std::make_unique<ChipoHa>();
             HaConfig ha_cfg;
             ChipoHaLoadConfig(&ha_cfg);
@@ -670,7 +670,7 @@ replace_once(
     // ringing while the lamp is on is drawn above it.
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_fun_ = std::make_unique<ChipoFun>();
             ChipoFun::Hooks hooks;
             hooks.play_clip = [this](const char* id) {
@@ -717,7 +717,7 @@ replace_once(
     // CHIPO PET: mood of the little computer and voice games (rock-paper-scissors, guess the number).
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_pet_ = std::make_unique<ChipoPet>();
             ChipoPet::Hooks hooks;
             hooks.play_clip = [this](const char* id) {
@@ -763,7 +763,7 @@ replace_once(
     // CHIPO REMIND: spoken reminders at a time of day, kept in the device's NVS so they survive a reboot.
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_remind_ = std::make_unique<ChipoRemind>();
             ChipoRemind::Hooks hooks;
             hooks.play_clip = [this](const char* id) {
@@ -811,7 +811,7 @@ replace_once(
     // CHIPO AMBIENT: rain / fire / soft noise in the background (one 0.96 s piece queued about every second).
     {
         DisplayLockGuard lock(display);
-        if (lock) {
+        if (lock && !CHIPO_LITE) {
             chipo_ambient_ = std::make_unique<ChipoAmbient>();
             ChipoAmbient::Hooks hooks;
             hooks.clip_exists = [](const char* id) { return !ChipoDriveClip(id).empty(); };
@@ -888,6 +888,7 @@ replace_once(
             if (chipo_face_) {
                 chipo_face_->SetLevelSource([]() { return ChipoAudioRead(ChipoAudioNowMs(), true).level; });
             }
+            if (!CHIPO_LITE) {
             chipo_scenes_ = std::make_unique<ChipoScenes>();
             ChipoScenes::Hooks hooks;
             hooks.audio = [](float* bands, float* level) {
@@ -912,6 +913,7 @@ replace_once(
                 chipo_scenes_.reset();
                 ESP_LOGE(TAG, "Failed to initialize CHIPO Scenes");
             }
+            }  // !CHIPO_LITE
         }
     }
 
