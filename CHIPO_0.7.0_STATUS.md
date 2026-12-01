@@ -37,3 +37,6 @@
 
 ## 0.7.14 — el ángulo del nivel de pie ya no se reinicia a 45°
 - El número era el error respecto al borde más cercano, así que bajaba al pasar de 45°. Ahora muestra el giro total (0° de pie, 90° de lado, hasta 180°) y la barra se pone verde cuando cualquier borde queda nivelado.
+
+## 0.7.15 — nivel de pie: el número vuelve a 0 de lado
+- A petición del usuario, el número del nivel de pie es el error respecto al borde más cercano: 0° de pie, sube hasta 45° y vuelve a 0° cuando CHIPO queda apoyado de lado (como el iPhone). La barra sigue el horizonte real sin saltos.
