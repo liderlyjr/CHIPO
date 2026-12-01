@@ -20,6 +20,7 @@
 
 namespace {
 constexpr uint32_t kTickMs = 50;
+constexpr uint32_t kIdleTickMs = 250;  // nothing open and nothing fading
 constexpr int kMenuSwipePx = 50;     // horizontal drag that turns a page of the launcher / panel
 constexpr uint32_t kStrokeJoinMs = 220;  // a press this soon after a release continues the stroke
 constexpr int kStrokeJoinPx = 240;       // ... if it starts within this distance of the last point
@@ -418,7 +419,7 @@ void ChipoTools::Open(Tool tool) {
         const bool needs_touch = tool_ == Tool::Canvas || tool_ == Tool::Menu || tool_ == Tool::Panel;
         if (hooks_.pause_imu) hooks_.pause_imu(needs_touch);
         if (hooks_.fast_sampling) hooks_.fast_sampling(!needs_touch);
-        if (timer_) lv_timer_set_period(timer_, kToolTickMs);
+        if (timer_) { tick_ms_ = kToolTickMs; lv_timer_set_period(timer_, kToolTickMs); }
     }
 }
 
@@ -452,7 +453,7 @@ void ChipoTools::Close() {
     if (hooks_.cover_face) hooks_.cover_face(false);
     if (hooks_.pause_imu) hooks_.pause_imu(false);
     if (hooks_.fast_sampling) hooks_.fast_sampling(false);
-    if (timer_) lv_timer_set_period(timer_, kTickMs);
+    if (timer_) { tick_ms_ = kTickMs; lv_timer_set_period(timer_, kTickMs); }
 }
 
 // ---- voice, sensors ------------------------------------------------------------------------------------------------
@@ -1071,6 +1072,13 @@ void ChipoTools::Step(uint32_t now_ms) {
     else if (tool_ == Tool::GravityBall) UpdateGravityBall(now_ms);
     else if (tool_ == Tool::Horizon) UpdateHorizon(now_ms);
     UpdateSubtitle(now_ms);
+    // Nothing open and nothing fading: look at the world 4 times a second instead of 20 (a closed app costs nothing).
+    if (timer_ && tool_ == Tool::None) {
+        const bool settled = static_cast<int>(strip_opa_) == (strip_target_ ? static_cast<int>(kStripOpa) : 0) &&
+                             static_cast<int>(ring_opa_) == (ring_target_ ? static_cast<int>(kRingOpa) : 0) && !sub_visible_;
+        const uint32_t want = settled ? kIdleTickMs : kTickMs;
+        if (tick_ms_ != want) { tick_ms_ = want; lv_timer_set_period(timer_, want); }
+    }
 }
 
 void ChipoTools::UpdateStrip(uint32_t now_ms) {
