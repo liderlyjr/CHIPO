@@ -1374,6 +1374,21 @@ void ChipoFace::Step(uint32_t now_ms) {
         // a whole cell (a smooth float animation would repaint it on every step).
         const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
         auto snap = [cell](int v) { return static_cast<int16_t>(((v + (v >= 0 ? cell / 2 : -cell / 2)) / cell) * cell); };
+        {   // Bigger eyes to use more of the screen: grow outwards (gap kept) and around the vertical centre.
+            constexpr float kPixelEyeScale = 1.15f;
+            constexpr float kPixelEyeMaxW = 80.0f;  // design units: both eyes + gap must stay inside the panel
+            const float w0 = layout.eye_w;
+            const float w1 = std::min(w0 * kPixelEyeScale, kPixelEyeMaxW * fs_);
+            const float nw = std::max(w0, w1);
+            layout.left_eye_x = static_cast<int16_t>(layout.left_eye_x - std::lround(nw - w0));
+            layout.eye_w = static_cast<int16_t>(std::lround(nw));
+            const float h0 = layout.eye_h, rh0 = layout.right_eye_h;
+            const float nh = h0 * kPixelEyeScale, nrh = rh0 * kPixelEyeScale;
+            layout.eye_y = static_cast<int16_t>(layout.eye_y - std::lround((nh - h0) / 2.0f));
+            layout.right_eye_y = static_cast<int16_t>(layout.right_eye_y - std::lround((nrh - rh0) / 2.0f));
+            layout.eye_h = static_cast<int16_t>(std::lround(nh));
+            layout.right_eye_h = static_cast<int16_t>(std::lround(nrh));
+        }
         if (layout.eye_arc != 0) {  // happy / sleepy arcs become squinted lines
             const int old_h = layout.eye_h, old_rh = layout.right_eye_h;
             layout.eye_h = static_cast<int16_t>(cell);

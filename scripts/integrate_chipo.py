@@ -1111,7 +1111,7 @@ replace_once(
             };
             hooks.overlay_active = overlay;
             hooks.emotion = [this](const char* name, uint32_t ms) { if (chipo_face_) chipo_face_->ShowEmotionByName(name, ms); };
-            hooks.keep_awake = [this, overlay]() { return GetDeviceState() != kDeviceStateIdle || overlay(); };
+            hooks.keep_awake = [this, overlay]() { return GetDeviceState() != kDeviceStateIdle || overlay() || (chipo_buddy_ && chipo_buddy_->desk_clock()); };
             if (!chipo_settings_->Start(lv_screen_active(), std::move(hooks), CHIPO_OS_VERSION)) {
                 chipo_settings_.reset();
                 ESP_LOGE(TAG, "Failed to initialize CHIPO Settings");

@@ -36,7 +36,7 @@ int main() {
         g_px = 0;
         for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
         std::printf("state %d: %ld px per step\n", static_cast<int>(s), g_px / 100);
-        if (s == State::Idle) CHECK(g_px / 100 < 6000, "idle pixel face repaints too much: %ld", g_px / 100);
+        if (s == State::Idle) CHECK(g_px / 100 < 9000, "idle pixel face repaints too much: %ld", g_px / 100);
     }
     f.Stop();
     std::printf(g_failures ? "FACE PIXEL TESTS FAILED\n" : "ALL FACE PIXEL TESTS PASSED\n");
