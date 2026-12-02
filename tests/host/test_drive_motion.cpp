@@ -91,6 +91,10 @@ const Mount kMounts[] = {
     MakeMount({{0, -1, 0}}, {{0, 0, 1}}),   // board mounted upside down
     MakeMount({{1, 0, 0}}, {{0, 0, 1}}),    // board turned a quarter: vertical axis is X
     MakeMount({{-1, 0, 0}}, {{0, 0, -1}}),
+    MakeMount({{0, 0, 1}}, {{0, 1, 0}}, 0.0f),                      // lying flat, screen up, forward along +Y
+    MakeMount({{0, 0, 1}}, {{1, 0, 0}}, 0.0f),                      // lying flat, forward along +X
+    MakeMount({{0, 0, -1}}, {{0, -1, 0}}, 0.0f),                    // lying flat, screen down
+    MakeMount({{0, 0, 1}}, {{0.7071f, 0.7071f, 0}}, 0.0f),          // lying flat, diagonal
 };
 }  // namespace
 
@@ -298,12 +302,6 @@ int main() {
         Rig r2(kMounts[3]);  // same motion object cannot change mount; emulate by feeding other pose
         r2.Hold(3000);
         CHECK(r2.motion.output().mounted, "a different upright mounting is captured too");
-        // lying flat on a table (gravity along the screen normal) is not a valid mount
-        Rig r3(MakeMount({{0, 0, 1}}, {{0, 1, 0}}, 0.0f));
-        r3.Hold(4000);
-        CHECK(!r3.motion.output().mounted, "lying flat is not a dashboard mount");
-        r3.Hold(1500, 0.3f);
-        CHECK(r3.accel + r3.brake + r3.curve == 0, "no driving events while not mounted");
     }
 
     // ---- bad input ------------------------------------------------------------------------------------------------------------

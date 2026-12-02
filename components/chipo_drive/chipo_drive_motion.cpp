@@ -14,6 +14,7 @@ constexpr float kStillGyroDps = 6.0f;
 constexpr uint32_t kCaptureAfterStillMs = 1000;
 constexpr uint32_t kRecaptureAfterStillMs = 1500;
 constexpr float kUprightShare = 0.60f;       // share of gravity that must lie in the screen plane
+constexpr float kFlatShare = 0.85f;          // share of gravity along the screen normal: lying flat, screen up/down
 constexpr float kOffMountDeg = 35.0f;        // gravity this far from the reference: not on its mount
 constexpr uint32_t kOffMountMs = 1200;
 constexpr float kDisturbedTiltDps = 18.0f;   // slow average of non-yaw rotation: held in a hand
@@ -71,6 +72,20 @@ void DriveMotion::Reset() {
 void DriveMotion::ComputeAxes() {
     const float gn = Norm(ref_);
     for (int i = 0; i < 3; ++i) g_hat_[i] = ref_[i] / gn;
+    if (flat_) {
+        // Lying flat: gravity is along the screen normal and the car axes are two in-plane directions. Until the
+        // first push after standing still tells where "forward" points, the sensor X axis stands in for it.
+        float f[3] = {fwd0_[0], fwd0_[1], fwd0_[2]};
+        if (!heading_known_) { f[0] = 1; f[1] = 0; f[2] = 0; }
+        const float d = Dot(f, g_hat_);
+        for (int i = 0; i < 3; ++i) fwd0_[i] = f[i] - d * g_hat_[i];
+        const float fn = Norm(fwd0_);
+        for (int i = 0; i < 3; ++i) fwd0_[i] /= fn;
+        lat_[0] = g_hat_[1] * fwd0_[2] - g_hat_[2] * fwd0_[1];
+        lat_[1] = g_hat_[2] * fwd0_[0] - g_hat_[0] * fwd0_[2];
+        lat_[2] = g_hat_[0] * fwd0_[1] - g_hat_[1] * fwd0_[0];
+        return;
+    }
     float eh[3] = {0, 0, 0};
     eh[h_axis_] = 1.0f;
     const float d = Dot(eh, g_hat_);
@@ -89,7 +104,10 @@ void DriveMotion::ComputeAxes() {
 
 void DriveMotion::Capture(const float a[3]) {
     for (int i = 0; i < 3; ++i) ref_[i] = a[i];
-    h_axis_ = std::fabs(a[0]) > std::fabs(a[1]) ? 1 : 0;  // the vertical in-plane axis is X or Y
+    const float an = Norm(a);
+    flat_ = an > 0.05f && std::fabs(a[2]) / an > kFlatShare;
+    heading_known_ = false;
+    h_axis_ = flat_ ? 1 : (std::fabs(a[0]) > std::fabs(a[1]) ? 1 : 0);  // screen horizontal = sensor Y when X is vertical
     ComputeAxes();
     have_ref_ = true;
     off_mount_ms_ = 0;
@@ -130,15 +148,17 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
                          std::max(std::fabs(a_slow_[0]), std::fabs(a_slow_[1])) / slow_mag > kUprightShare;
 
     // ---- gravity reference (the mount) ------------------------------------------------------
+    const bool flat = slow_mag > 0.5f && std::fabs(a_slow_[2]) / slow_mag > kFlatShare;
+    const bool mountable = upright || flat;
     if (!have_ref_) {
-        if (still_ms_ >= kCaptureAfterStillMs && upright) Capture(a_slow_);
+        if (still_ms_ >= kCaptureAfterStillMs && mountable) Capture(a_slow_);
         return out_;
     }
     float cosang = Dot(a_slow_, g_hat_) / slow_mag;
     const float angle = std::acos(Clamp(cosang, -1.0f, 1.0f)) * kRadToDeg;
     if (angle > kOffMountDeg) off_mount_ms_ += static_cast<uint32_t>(dt);
     else off_mount_ms_ = 0;
-    if (off_mount_ms_ >= kOffMountMs && still_ms_ >= kRecaptureAfterStillMs && upright) {
+    if (off_mount_ms_ >= kOffMountMs && still_ms_ >= kRecaptureAfterStillMs && mountable) {
         // Put down somewhere else (or the mount changed): start over with the new pose.
         Capture(a_slow_);
         fwd_votes_ = 0;
@@ -170,10 +190,18 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
     Lowpass(fwd_f_, fwd_now, dt, 100.0f);
     Lowpass(hmag_f_, hmag_now, dt, 60.0f);
 
-    const int sign = forced_sign_ != 0 ? forced_sign_ : Sign(static_cast<float>(fwd_votes_));
+    const int sign = (forced_sign_ != 0 && !flat_) ? forced_sign_ : Sign(static_cast<float>(fwd_votes_));
     const float forward = static_cast<float>(sign) * fwd_f_;  // + = accelerating
     const float right = mirror_x_ ? -1.0f : 1.0f;
-    const float push = -lat_f_ * right;
+    // Lying flat the car's lateral axis can sit anywhere in the screen plane: the face is pushed toward the screen
+    // side that axis is closest to (fixed for the whole session, so opposite curves still push opposite ways).
+    float lat_side = 1.0f;
+    if (flat_) {
+        const float dh = lat_[h_axis_], dv = lat_[1 - h_axis_];
+        lat_side = static_cast<float>(Sign(std::fabs(dh) >= std::fabs(dv) ? dh : dv));
+        if (lat_side == 0.0f) lat_side = 1.0f;
+    }
+    const float push = -lat_f_ * right * lat_side;
 
     const bool mounted = off_mount_ms_ < kOffMountMs;
     const bool disturbed = !mounted || tilt_slow_ > kDisturbedTiltDps;
@@ -234,9 +262,23 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
     } else if (start_armed_) {
         start_window_ms_ += static_cast<uint32_t>(dt);
         const bool clean = std::fabs(yaw_f_) < 10.0f && std::fabs(vert_raw) < 0.25f && !quiet_long;
-        if (clean && std::fabs(fwd_f_) > kStartPushG) start_push_ms_ += static_cast<uint32_t>(dt);
+        const float start_mag = flat_ ? hmag_f_ : std::fabs(fwd_f_);
+        if (clean && start_mag > kStartPushG) start_push_ms_ += static_cast<uint32_t>(dt);
         else start_push_ms_ = 0;
-        if (start_push_ms_ >= kStartPushMs && forced_sign_ == 0) {
+        if (start_push_ms_ >= kStartPushMs && (forced_sign_ == 0 || flat_)) {
+            if (flat_) {
+                // The first push is a start from rest: its horizontal direction IS forward.
+                float h[3];
+                for (int i = 0; i < 3; ++i) h[i] = lat_f_ * lat_[i] + fwd_f_ * fwd0_[i];
+                const float hn = Norm(h);
+                if (hn > 1e-3f) {
+                    for (int i = 0; i < 3; ++i) fwd0_[i] = h[i] / hn;
+                    heading_known_ = true;
+                    ComputeAxes();
+                    fwd_f_ = hn;
+                    lat_f_ = 0.0f;
+                }
+            }
             // The first push after the mode starts (CHIPO was told "vámonos" while parked) is a start
             // from rest: it fixes "forward" for the rest of the session. Standing still is also what
             // smooth cruising looks like, so later pushes must not be able to change it.
