@@ -178,6 +178,7 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
     const bool mounted = off_mount_ms_ < kOffMountMs;
     const bool disturbed = !mounted || tilt_slow_ > kDisturbedTiltDps;
     out_.mounted = mounted;
+    out_.disturbed = disturbed;
     out_.forward_known = sign != 0;
     out_.yaw_dps = yaw_f_;
     out_.lateral_g = lat_f_;
