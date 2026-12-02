@@ -1306,13 +1306,9 @@ replace_once(
 )
 replace_once(
     board_cc,
-    """        power_save_timer_->OnShutdownRequest([this](){ 
-            pmic_->PowerOff(); });""",
-    """        // CHIPO: no automatic power-off when idle on battery (it surprised the user: the board "turned itself off").
-        // The screen still dims and the face sleeps; the AXP2101 keeps its own under-voltage cut-off.
-        power_save_timer_->OnShutdownRequest([this](){
-            ESP_LOGI("CHIPO", "idle for a long time: staying on (dimmed), no auto power-off"); });""",
-    "Waveshare 2.16: do not power the board off after being idle on battery",
+    "power_save_timer_ = new PowerSaveTimer(-1, 60, 300);",
+    "power_save_timer_ = new PowerSaveTimer(-1, 60, 3600);  // CHIPO: dim after 1 min, power off after 1 h idle on battery (was 5 min)",
+    "Waveshare 2.16: idle power-off after 1 hour on battery instead of 5 minutes",
 )
 lcd_display_cc = main / "display" / "lcd_display.cc"
 replace_once(
