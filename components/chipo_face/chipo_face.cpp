@@ -403,6 +403,8 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     drive_lean_ = drive_lean_cur_ = glasses_t_ = glasses_jolt_ = 0;
     glasses_shown_ = false;
     pixel_eyes_hidden_ = false;
+    pixel_lean_cell_ = 0;
+    pixel_glint_applied_ = -1;
     for (int& v : glasses_applied_) v = -9999;
     road_speed_ = road_boost_ = road_jolt_ = wheel_angle_ = 0;
     road_phase_ = streak_phase_ = 0;
@@ -633,6 +635,7 @@ uint32_t ChipoFace::QuietMs(uint32_t now_ms) const {
 ChipoFace::State ChipoFace::ShownState(uint32_t now_ms) const {
     if (state_ == State::Error) return State::Error;
     if (thinking_ && (state_ == State::Idle || state_ == State::Listening)) return State::Thinking;
+    if (drive_mode_ && state_ == State::Idle) return State::Idle;  // the car mode stays awake (it slept after 2 quiet minutes)
 #if CHIPO_SLEEP_AFTER_MS > 0
     if (state_ == State::Idle && QuietMs(now_ms) >= CHIPO_SLEEP_AFTER_MS) return State::Sleep;
 #else
@@ -1523,13 +1526,30 @@ void ChipoFace::UpdateGlasses(const Layout& l, float dt) {
 #if CHIPO_FACE_PIXEL
     const int pcell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
     auto psnap = [pcell](int v) { return ((v + (v >= 0 ? pcell / 2 : -pcell / 2)) / pcell) * pcell; };
-    dx = 0;  // curves show in the wheel and the road; shifting both lenses sideways repainted ~70000 pixels
-    dy = psnap(dy);
+    dx = 0;  // the shades stay put in pixel mode: moving them invalidates too many areas (full repaint)
+    dy = psnap(Round16((-(1.0f - e) * kGlassesTravel) * fs_));  // no jolt hop here: it invalidates too many areas
+    // A glint sweeps across the lenses (two small blocks) so the scene is alive even when the road is smooth. It moves
+    // only on steps where the shades themselves do not (too many invalidated areas in one step make LVGL repaint it all).
+    const int gstep = drive_mode_ ? static_cast<int>((lv_tick_get() / 260u) % 14u) : 0;
+    const int gpos = gstep < 8 ? gstep : 14 - gstep;  // 0..7..1 ping-pong
 #endif
     const int key[4] = {l.eye_w, l.left_eye_x, dx, dy};
     bool same = true;
     for (int i = 0; i < 4; ++i) same = same && key[i] == glasses_applied_[i];
+#if CHIPO_FACE_PIXEL
+    if (same) {
+        if (gpos != pixel_glint_applied_) {
+            pixel_glint_applied_ = gpos;
+            const int gx = pcell * (1 + gpos);
+            lv_obj_set_pos(glasses_[6], lv_obj_get_x(glasses_[0]) + gx, lv_obj_get_y(glasses_[6]));
+            lv_obj_set_pos(glasses_[7], lv_obj_get_x(glasses_[1]) + gx, lv_obj_get_y(glasses_[7]));
+        }
+        return;
+    }
+    pixel_glint_applied_ = gpos;
+#else
     if (same) return;
+#endif
     for (int i = 0; i < 4; ++i) glasses_applied_[i] = key[i];
 
 #if CHIPO_FACE_PIXEL
@@ -1556,9 +1576,9 @@ void ChipoFace::UpdateGlasses(const Layout& l, float dt) {
         lv_obj_set_size(glasses_[5], 2 * c, bar_h);
         lv_obj_set_pos(glasses_[5], right_x + lens_w - c / 2, bar_y);
         lv_obj_set_size(glasses_[6], 2 * c, c);  // glints
-        lv_obj_set_pos(glasses_[6], left_x + c, lens_y + c);
+        lv_obj_set_pos(glasses_[6], left_x + c * (1 + std::max(0, pixel_glint_applied_)), lens_y + c);
         lv_obj_set_size(glasses_[7], 2 * c, c);
-        lv_obj_set_pos(glasses_[7], right_x + c, lens_y + c);
+        lv_obj_set_pos(glasses_[7], right_x + c * (1 + std::max(0, pixel_glint_applied_)), lens_y + c);
         return;
     }
 #endif
@@ -1739,7 +1759,6 @@ void ChipoFace::CreateRoad(lv_obj_t* parent) {
 }
 
 void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
-    (void)now_ms;
     if (road_ == nullptr) return;
     const float target = drive_mode_ ? Clamp(0.5f + road_boost_, 0.08f, 1.4f) : 0.0f;
     Ease(road_boost_, 0.0f, dt, 1.8f);
@@ -1756,7 +1775,11 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
     const int w = lv_obj_get_width(road_), h = lv_obj_get_height(road_);
     const float fade = Clamp(glasses_t_, 0.0f, 1.0f);
     const float vigor = Clamp(road_speed_, 0.0f, 1.4f);
+#if CHIPO_FACE_PIXEL
+    road_phase_ = std::fmod(road_phase_ + dt * (0.5f + 1.6f * vigor), 1.0f);  // hopping in cells: it needs speed to read as movement
+#else
     road_phase_ = std::fmod(road_phase_ + dt * (0.2f + 0.9f * vigor), 1.0f);
+#endif
     streak_phase_ = std::fmod(streak_phase_ + dt * (0.5f + 1.6f * vigor), 1.0f);
 
     auto place = [&](lv_obj_t* o, RoadPiece& applied, int x, int y, int pw, int ph, int opa) {
@@ -1831,8 +1854,13 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
               static_cast<int>(fade * in * 230.0f * Clamp(0.4f + vigor, 0.0f, 1.0f)));
     }
     // Speed streaks at the sides, flying outwards. Faster with a faster scene, invisible when it crawls.
+#if CHIPO_FACE_PIXEL
+    const float rows[4] = {0.54f, 0.60f, 0.66f, 0.72f};   // beside the sun, below the shades (they would hide the upper rows)
+    const float strength = Clamp(vigor * 2.0f, 0.0f, 1.0f);  // visible at cruising speed too
+#else
     const float rows[4] = {0.30f, 0.38f, 0.50f, 0.62f};
     const float strength = Clamp((vigor - 0.15f) * 1.2f, 0.0f, 1.0f);
+#endif
     for (int j = 0; j < kStreaks; ++j) {
         const int side = j % 2, row = j / 2;
         const float q = std::fmod(streak_phase_ + row * 0.23f + side * 0.11f, 1.0f);
@@ -1840,7 +1868,7 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
         const float lead = w * 0.2f - q * (w * 0.2f + 16.0f);
         const int x = side == 0 ? Round16(lead) : Round16(w - lead - len);
         const float bell = std::sin(3.14159265f * q);
-        place(streak_[j], road_applied_[kLaneDashes + j], x, Round16(h * rows[row] + road_jolt_ * 4.0f), Round16(len), 3,
+        place(streak_[j], road_applied_[kLaneDashes + j], x, Round16(h * rows[row] + road_jolt_ * 4.0f), Round16(len), CHIPO_FACE_PIXEL ? 4 : 3,
               static_cast<int>(fade * strength * bell * 255.0f));
     }
     // Steering wheel marker follows the curves.
@@ -1848,7 +1876,7 @@ void ChipoFace::UpdateRoad(float dt, uint32_t now_ms) {
 #if CHIPO_FACE_PIXEL
         // Pixel wheel: a static stepped ring and one block that slides along it with the curves (moving it repaints
         // only that block; turning the old 210 px arc repainted ~44000 pixels per step).
-        Ease(wheel_angle_, Clamp(drive_lean_cur_ * 35.0f, -40.0f, 40.0f), dt, 0.15f);
+        Ease(wheel_angle_, Clamp(drive_lean_cur_ * 35.0f + (drive_mode_ ? 5.0f * std::sin(static_cast<float>(now_ms) * 0.0016f) : 0.0f), -40.0f, 40.0f), dt, 0.15f);
         const int c = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
         const int g = std::max(3, c / 2);
         const float rm = 105.0f - c / 2.0f, ang = wheel_angle_ * 0.0174533f;
