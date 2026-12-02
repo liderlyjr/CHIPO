@@ -1304,6 +1304,12 @@ replace_once(
                 .mirror_y = 1,""",
     "Waveshare 2.16: keep touch coordinates aligned with counter-clockwise screen rotation",
 )
+replace_once(
+    board_cc,
+    "power_save_timer_ = new PowerSaveTimer(-1, 60, 300);",
+    "power_save_timer_ = new PowerSaveTimer(-1, 60, 3600);  // CHIPO: dim after 1 min, power off after 1 h idle on battery (was 5 min)",
+    "Waveshare 2.16: idle power-off after 1 hour on battery instead of 5 minutes",
+)
 lcd_display_cc = main / "display" / "lcd_display.cc"
 replace_once(
     lcd_display_cc,
