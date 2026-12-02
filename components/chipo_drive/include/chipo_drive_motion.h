@@ -23,6 +23,9 @@
  *    (centripetal), while picking CHIPO up or twisting it by hand rotates about other axes or
  *    gives no lateral acceleration; (3) it separates "device moved" from "road moved".
  *
+ * Lying flat (screen up or down, e.g. on a seat or a shelf) works too: the first push after standing
+ * still tells which in-plane direction is forward.
+ *
  * Mounting assumption: upright on the dashboard with the screen towards the driver. Then the screen
  * horizontal is the car's lateral axis and the screen normal is the car's longitudinal axis. Which
  * way along the normal is "forward" is learned from the first push after standing still.
@@ -84,6 +87,8 @@ private:
     float lat_[3] = {0, 0, 0};     // unit lateral axis (screen horizontal)
     float fwd0_[3] = {0, 0, 0};    // unit longitudinal axis (screen normal), sign not applied
     int h_axis_ = 0;
+    bool flat_ = false;           // mounted lying flat (screen up/down): car axes learned from the first push
+    bool heading_known_ = false;
     uint32_t off_mount_ms_ = 0;
 
     // Forward direction.

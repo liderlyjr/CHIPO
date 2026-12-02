@@ -82,3 +82,7 @@
 ## 0.7.25 — apagado en reposo a la hora, no a los 5 minutos
 - Causa del "se apaga solo": con batería y sin nada en marcha, el temporizador de ahorro de XiaoZhi atenuaba la pantalla a los 60 s y apagaba la placa (PMIC) a los 5 min. Con USB no ocurría.
 - Ahora sigue atenuando a los 60 s, pero solo se apaga tras 1 hora sin que haya nada en marcha (temporizador, Pomodoro, alarma, reloj de mesa, Drive, conversación…) y con batería. Con USB nunca se apaga.
+
+## 0.7.26 — modo Drive con la pantalla hacia arriba (plano)
+- Antes el modo coche solo aceptaba el aparato vertical (soporte); plano no aprendía el eje delante/atrás y no reaccionaba a acelerar ni frenar.
+- Ahora acepta también postura plana (pantalla arriba o abajo): al quedarse quieto un segundo aprende la gravedad, y el primer empujón al arrancar desde parado le dice hacia dónde es "adelante" (cualquier dirección del plano). Después reconoce aceleración, frenada, curvas y baches. Probado en PC en cuatro orientaciones planas; sin probar aún en coche real.
