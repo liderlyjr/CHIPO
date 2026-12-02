@@ -166,6 +166,18 @@ void ChipoDrive::React(DriveEventKind kind, float intensity) {
 void ChipoDrive::OnSample(const ImuSample& sample, uint32_t sample_ms) {
     const DriveOutput& o = motion_.Update(sample, sample_ms);
     if (!active_ || face_ == nullptr) return;
+    // Held in a hand (or no mount captured yet): the car signals are not valid, so let the hand drive the scene
+    // (tilt = curve, shake = bump). Handy to try the mode on a desk.
+    if (o.disturbed || !o.mounted) {
+        const float mag = std::sqrt(sample.x * sample.x + sample.y * sample.y + sample.z * sample.z);
+        hand_lean_ += (std::max(-1.0f, std::min(1.0f, sample.x / 0.6f)) - hand_lean_) * 0.15f;
+        face_->SetDriveLean(std::fabs(hand_lean_) > 0.2f ? hand_lean_ : 0.0f);
+        if (std::fabs(mag - 1.0f) > 0.5f && sample_ms - hand_bump_ms_ > 900) {
+            hand_bump_ms_ = sample_ms;
+            React(DriveEventKind::Bump, std::min(1.0f, std::fabs(mag - 1.0f)));
+        }
+        return;
+    }
     face_->SetDriveLean(o.lean);
     // One event at a time, the most important first.
     if (o.abrupt) React(DriveEventKind::Abrupt, o.intensity);

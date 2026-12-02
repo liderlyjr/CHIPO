@@ -28,6 +28,7 @@
  * way along the normal is "forward" is learned from the first push after standing still.
  */
 struct DriveOutput {
+    bool disturbed = false;     // held in a hand / off its mount: car signals are not valid
     bool mounted = false;       // gravity reference known and gravity still close to it
     bool forward_known = false; // acceleration / braking can be told apart
     bool in_curve = false;

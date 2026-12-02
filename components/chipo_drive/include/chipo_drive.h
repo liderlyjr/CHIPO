@@ -74,6 +74,8 @@ private:
     DrivePersonality personality_;
     DriveSensitivity sensitivity_ = DriveSensitivity::Normal;
     bool active_ = false;
+    float hand_lean_ = 0;          // hand demo: tilt -> lean
+    uint32_t hand_bump_ms_ = 0;
     uint32_t last_event_ms_ = 0;
     uint32_t next_log_ms_ = 0;
     uint32_t next_break_ms_ = 0;

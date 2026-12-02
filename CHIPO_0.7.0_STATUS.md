@@ -68,3 +68,7 @@
 - Problema: en crucero la escena casi no cambiaba (parecía estática) y, además, tras 2 minutos tranquilos la cara pasaba a "dormido" aun en conducción.
 - Ahora: en conducción nunca se duerme; la carretera y las líneas de velocidad corren con la velocidad (cuatro filas de rayas), un brillo recorre las lentes de las gafas, y el volante oscila suavemente además de seguir las curvas.
 - Las gafas ya no saltan de celda con curvas ni baches (eso provocaba un repintado de pantalla completa de vez en cuando); las reacciones se ven en carretera, rayas, sol y volante. Repintado medido en PC: crucero ~1800 px/paso, curvas ~2000, baches/frenadas ~1300, peor paso ~3500 (sin repintados completos).
+
+## 0.7.22 — modo Drive también reacciona en la mano
+- El modo Drive solo reaccionaba a movimientos de coche y ignoraba a propósito los hechos con la mano, así que en la mesa parecía que no respondía.
+- Ahora, si CHIPO está en la mano o aún no tiene una posición de montaje, inclinarlo hacia un lado hace la curva (volante y carretera) y sacudirlo da un bache. En el coche, ya montado, sigue funcionando igual que antes.
