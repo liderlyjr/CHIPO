@@ -1304,6 +1304,16 @@ replace_once(
                 .mirror_y = 1,""",
     "Waveshare 2.16: keep touch coordinates aligned with counter-clockwise screen rotation",
 )
+replace_once(
+    board_cc,
+    """        power_save_timer_->OnShutdownRequest([this](){ 
+            pmic_->PowerOff(); });""",
+    """        // CHIPO: no automatic power-off when idle on battery (it surprised the user: the board "turned itself off").
+        // The screen still dims and the face sleeps; the AXP2101 keeps its own under-voltage cut-off.
+        power_save_timer_->OnShutdownRequest([this](){
+            ESP_LOGI("CHIPO", "idle for a long time: staying on (dimmed), no auto power-off"); });""",
+    "Waveshare 2.16: do not power the board off after being idle on battery",
+)
 lcd_display_cc = main / "display" / "lcd_display.cc"
 replace_once(
     lcd_display_cc,

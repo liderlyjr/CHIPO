@@ -78,3 +78,7 @@
 
 ### Modo mano: aceleración, frenada y baches (antes planeado como 0.7.23)
 - En la mano, empujarlo hacia delante (o hacia atrás) con un tirón rápido da aceleración (o frenada), y una sacudida más suave de lo anterior da bache. Inclinar sigue haciendo la curva. En el coche montado no cambia nada.
+
+## 0.7.25 — sin apagado automático en reposo
+- Causa del "se apaga solo": con batería y sin nada en marcha, el temporizador de ahorro de XiaoZhi atenuaba la pantalla a los 60 s y apagaba la placa (PMIC) a los 5 min. Con USB no ocurría.
+- Ahora solo atenúa y la cara se duerme; no se apaga. La placa conserva el corte de seguridad por batería baja del AXP2101.
