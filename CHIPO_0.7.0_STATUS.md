@@ -63,3 +63,8 @@
 - Estética pixel: gafas de bloque (lentes azul marino con franja de atardecer y brillo, marco dorado), sol hecho de cinco barras, horizonte cian plano, rayas del carril y líneas de velocidad en bloques que saltan de celda, y volante de bloques con un marcador que se desliza por el aro.
 - Reacciona al coche: curvas (marcador del volante y rayas de la carretera), frenada (las gafas bajan una celda y la carretera se frena), aceleración (la carretera corre más y salen más líneas de velocidad) y baches (las gafas saltan una celda y la carretera da un salto).
 - Para no repintar la pantalla entera, en conducción la cara no se mueve (solo la elevación fija) y los ojos se ocultan bajo las gafas opacas. Repintado medido en PC: crucero ~1700 px/paso, curvas ~1900; los saltos de bache y frenada cuestan unos 50–90 mil px durante un par de pasos.
+
+## 0.7.21 — el modo conducción pixel se ve vivo
+- Problema: en crucero la escena casi no cambiaba (parecía estática) y, además, tras 2 minutos tranquilos la cara pasaba a "dormido" aun en conducción.
+- Ahora: en conducción nunca se duerme; la carretera y las líneas de velocidad corren con la velocidad (cuatro filas de rayas), un brillo recorre las lentes de las gafas, y el volante oscila suavemente además de seguir las curvas.
+- Las gafas ya no saltan de celda con curvas ni baches (eso provocaba un repintado de pantalla completa de vez en cuando); las reacciones se ven en carretera, rayas, sol y volante. Repintado medido en PC: crucero ~1800 px/paso, curvas ~2000, baches/frenadas ~1300, peor paso ~3500 (sin repintados completos).
