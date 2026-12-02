@@ -305,10 +305,11 @@ void ChipoBuddy::Step(uint32_t now_ms) {
     }
     // Keep the countdown visible for its entire duration. A tilt/desk-clock update must not
     // let the temporary peek timeout hide an active timer; once it finishes, TimerDone takes over.
-    if (peeking_ && engine_.timer_active() && ring_ == Ring::None) {
+    const bool counting = engine_.timer_active() || engine_.pomodoro_phase() != PomodoroPhase::Off || engine_.stopwatch_running();
+    if (peeking_ && counting && ring_ == Ring::None) {
         peek_until_ = now_ms + kPeekMs;
     }
-    if (peeking_ && BuddyReached(now_ms, peek_until_) && ring_ == Ring::None && !engine_.timer_active()) {
+    if (peeking_ && BuddyReached(now_ms, peek_until_) && ring_ == Ring::None && !counting) {
         peeking_ = false;
         if (!bedtime_ && !desk_clock_) view_.Hide();
     }

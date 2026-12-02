@@ -172,9 +172,23 @@ void ChipoDrive::OnSample(const ImuSample& sample, uint32_t sample_ms) {
         const float mag = std::sqrt(sample.x * sample.x + sample.y * sample.y + sample.z * sample.z);
         hand_lean_ += (std::max(-1.0f, std::min(1.0f, sample.x / 0.6f)) - hand_lean_) * 0.15f;
         face_->SetDriveLean(std::fabs(hand_lean_) > 0.2f ? hand_lean_ : 0.0f);
-        if (std::fabs(mag - 1.0f) > 0.5f && sample_ms - hand_bump_ms_ > 900) {
-            hand_bump_ms_ = sample_ms;
-            React(DriveEventKind::Bump, std::min(1.0f, std::fabs(mag - 1.0f)));
+        // Slow average = gravity + posture; what is left is the push of the hand.
+        if (!hand_have_) { hand_avg_[0] = sample.x; hand_avg_[1] = sample.y; hand_avg_[2] = sample.z; hand_have_ = true; }
+        const float k = 0.02f;
+        hand_avg_[0] += (sample.x - hand_avg_[0]) * k;
+        hand_avg_[1] += (sample.y - hand_avg_[1]) * k;
+        hand_avg_[2] += (sample.z - hand_avg_[2]) * k;
+        const float dz = sample.z - hand_avg_[2];  // along the screen normal: push forward / pull back
+        const float dev = std::sqrt((sample.x - hand_avg_[0]) * (sample.x - hand_avg_[0]) +
+                                    (sample.y - hand_avg_[1]) * (sample.y - hand_avg_[1]) + dz * dz);
+        if (sample_ms - hand_bump_ms_ > 900) {
+            if (std::fabs(dz) > 0.30f && std::fabs(dz) > 0.7f * dev) {
+                hand_bump_ms_ = sample_ms;
+                React(dz > 0 ? DriveEventKind::Accelerate : DriveEventKind::Brake, std::min(1.0f, std::fabs(dz) * 1.5f));
+            } else if (dev > 0.35f || std::fabs(mag - 1.0f) > 0.4f) {
+                hand_bump_ms_ = sample_ms;
+                React(DriveEventKind::Bump, std::min(1.0f, dev * 1.5f));
+            }
         }
         return;
     }

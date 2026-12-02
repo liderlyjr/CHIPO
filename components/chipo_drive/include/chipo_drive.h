@@ -76,6 +76,8 @@ private:
     bool active_ = false;
     float hand_lean_ = 0;          // hand demo: tilt -> lean
     uint32_t hand_bump_ms_ = 0;
+    float hand_avg_[3] = {0, 0, 0};
+    bool hand_have_ = false;
     uint32_t last_event_ms_ = 0;
     uint32_t next_log_ms_ = 0;
     uint32_t next_break_ms_ = 0;

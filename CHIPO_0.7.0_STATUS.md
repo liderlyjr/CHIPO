@@ -72,3 +72,9 @@
 ## 0.7.22 — modo Drive también reacciona en la mano
 - El modo Drive solo reaccionaba a movimientos de coche y ignoraba a propósito los hechos con la mano, así que en la mesa parecía que no respondía.
 - Ahora, si CHIPO está en la mano o aún no tiene una posición de montaje, inclinarlo hacia un lado hace la curva (volante y carretera) y sacudirlo da un bache. En el coche, ya montado, sigue funcionando igual que antes.
+
+## 0.7.24 — modo mano completo y Pomodoro que no se quita
+- Arreglo: el reloj de BUDDY solo se mantenía visible con un temporizador normal; con el Pomodoro (o el cronómetro en marcha) volvía la cara a los 6 s. Ahora los números se quedan mientras corra cualquiera de los tres.
+
+### Modo mano: aceleración, frenada y baches (antes planeado como 0.7.23)
+- En la mano, empujarlo hacia delante (o hacia atrás) con un tirón rápido da aceleración (o frenada), y una sacudida más suave de lo anterior da bache. Inclinar sigue haciendo la curva. En el coche montado no cambia nada.
