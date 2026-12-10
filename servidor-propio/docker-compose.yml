@@ -1,0 +1,13 @@
+# Servidor propio de CHIPO (rama servidor-propio). Se arranca con: docker compose up -d
+services:
+  xiaozhi-server:
+    image: ghcr.io/xinnan-tech/xiaozhi-esp32-server:server_latest
+    container_name: xiaozhi-esp32-server
+    restart: always
+    ports:
+      - "8000:8000"   # websocket (voz)
+      - "8003:8003"   # http / OTA (aquí se conecta CHIPO primero)
+    volumes:
+      - ./data:/opt/xiaozhi-esp32-server/data
+    environment:
+      - TZ=Europe/Madrid
