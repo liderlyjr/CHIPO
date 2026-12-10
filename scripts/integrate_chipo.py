@@ -1347,6 +1347,29 @@ replace_once(
     "CHIPO: fall back to a single display strip when the second one does not fit",
 )
 
+# The English MultiNet model matches some spellings of "Chipo" better than others, so several of them wake the
+# board. Done in the app and not in the assets partition, so it also reaches the board by OTA.
+replace_once(
+    main / "audio" / "wake_words" / "custom_wake_word.cc",
+    """    esp_mn_commands_clear();
+""",
+    """    // CHIPO: every spelling of the name wakes the board.
+    if (!commands_.empty() && commands_.front().action == "wake" && commands_.front().text == "Chipo") {
+        for (const char* spelling : {"cheepo", "chee po", "chee poe"}) {
+            bool known = false;
+            for (const auto& command : commands_) {
+                known = known || command.command == spelling;
+            }
+            if (!known) {
+                commands_.push_back({spelling, "Chipo", "wake"});
+            }
+        }
+    }
+    esp_mn_commands_clear();
+""",
+    "CHIPO: wake on several spellings of the name",
+)
+
 root_cmake = xiaozhi / "CMakeLists.txt"
 text = root_cmake.read_text(encoding="utf-8")
 new_text, n = re.subn(r'set\(PROJECT_VER "[^"]*"\)', f'set(PROJECT_VER "{chipo_version}")', text, count=1)

@@ -500,3 +500,10 @@ Qué falta comprobar y qué no debe darse por resuelto.
 - **Corrección aplicada:** `ConfigureFixedTouchObject()` ahora recorre una lista de banderas y hace una llamada por bandera. CLICKABLE y PRESS_LOCK también se configuran en llamadas separadas.
 - **Commit:** `ec117e05173175cdeff508eebe8b3586c3abdc61`.
 - **Estado:** corrección subida a `release/chipo-os-0.7.0`; pendiente comprobar el nuevo CI, la compilación ESP32-S3 y las pruebas físicas. No publicar hasta completar las comprobaciones.
+
+## 2026-12-10 - CHIPO-AUDIO-001: a veces no responde a su nombre
+
+- **Sintoma (usuario):** al decir el nombre ("chee-pou") a veces no despierta.
+- **Causa probable:** MultiNet 7 ingles solo tenia una grafia (`cheepo`). Sin log serie, no confirmada.
+- **Cambio (0.7.27):** la aplicacion anade `chee po` y `chee poe`; umbral sin cambios (20).
+- **Pendiente:** probar en la placa activaciones correctas y falsas.
