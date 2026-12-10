@@ -1,0 +1,48 @@
+# Copia este archivo a ".config.yaml" (con el punto delante) en la misma carpeta y rellena los 3 sitios marcados.
+# Todo lo que no aparece aquí lo toma el servidor de su config.yaml por defecto.
+server:
+  ip: 0.0.0.0
+  port: 8000
+  http_port: 8003
+  # 1) IP PÚBLICA de tu máquina de Oracle (la ves en su panel)
+  websocket: ws://TU_IP_PUBLICA:8000/xiaozhi/v1/
+  auth:
+    enabled: false   # pon true y añade la MAC de CHIPO cuando todo funcione, para que nadie más use tu servidor
+
+selected_module:
+  VAD: SileroVAD
+  ASR: GroqASR       # reconoce tu voz en la nube (gratis), así la máquina gratuita no se ahoga
+  LLM: MuseLLM
+  TTS: EdgeTTS       # voz de Microsoft Edge, sin coste
+  Memory: nomem
+  Intent: intent_llm
+
+ASR:
+  GroqASR:
+    type: openai
+    # 2) clave gratuita de https://console.groq.com
+    api_key: TU_CLAVE_DE_GROQ
+    base_url: https://api.groq.com/openai/v1/audio/transcriptions
+    model_name: whisper-large-v3-turbo
+    output_dir: tmp/
+
+LLM:
+  MuseLLM:
+    type: openai     # OpenRouter habla el mismo idioma que OpenAI
+    base_url: https://openrouter.ai/api/v1
+    model_name: meta/muse-ember-1.1:free
+    # 3) clave gratuita de https://openrouter.ai/keys
+    api_key: TU_CLAVE_DE_OPENROUTER
+    temperature: 0.7
+    max_tokens: 400
+
+TTS:
+  EdgeTTS:
+    type: edge
+    voice: es-ES-AlvaroNeural   # alternativa: es-ES-ElviraNeural
+    output_dir: tmp/
+
+prompt: |
+  Eres Chipo, un asistente de voz pequeño y simpático que vive en la mesa de Junior.
+  Hablas siempre en español de España, con frases cortas (máximo 2 o 3), claras y con un toque de humor.
+  Si no sabes algo, dilo sin inventar.

@@ -1403,9 +1403,18 @@ settings = [
     "CONFIG_LV_FONT_MONTSERRAT_32=y",  # time and temperature strip, level, 8-ball
     "CONFIG_LV_USE_CANVAS=y",          # drawing canvas
 ]
+# Own server (branch servidor-propio): if CHIPO_OTA_URL is set, XiaoZhi talks to that server instead of xiaozhi.me.
+# The OTA endpoint of xiaozhi-esp32-server hands the device its websocket address, so this is the only address needed.
+import os
+_ota_url = os.environ.get("CHIPO_OTA_URL", "").strip()
+if _ota_url:
+    if not re.fullmatch(r"https?://[^\s\"\\]+", _ota_url):
+        raise SystemExit("CHIPO_OTA_URL must look like http://host:8003/xiaozhi/ota/")
+    settings.append(f'CONFIG_OTA_URL="{_ota_url}"')
+    print(f"[configured] own server: {_ota_url}")
 # Settings that CHIPO sets with a value: drop any older line of the same key so the new value is the only one
 # (a previous run may have left e.g. CONFIG_CUSTOM_WAKE_WORD="jarvis" behind).
-OWN_KEYS = ("CONFIG_CUSTOM_WAKE_WORD=", "CONFIG_CUSTOM_WAKE_WORD_DISPLAY=", "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=")
+OWN_KEYS = ("CONFIG_CUSTOM_WAKE_WORD=", "CONFIG_CUSTOM_WAKE_WORD_DISPLAY=", "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=", "CONFIG_OTA_URL=")
 kept_lines = [ln for ln in defaults_text.splitlines()
               if ln.strip() not in OLD_BOARD_SYMBOLS
               and not (ln.strip().startswith(OWN_KEYS) and ln.strip() not in settings)]
