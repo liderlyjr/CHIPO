@@ -1407,6 +1407,12 @@ settings = [
 # The OTA endpoint of xiaozhi-esp32-server hands the device its websocket address, so this is the only address needed.
 import os
 _ota_url = os.environ.get("CHIPO_OTA_URL", "").strip()
+if not _ota_url:
+    # File servidor-propio/OTA_URL in the repo: first non-comment line is the address; empty = XiaoZhi's public server.
+    _ota_file = chipo / "servidor-propio" / "OTA_URL"
+    if _ota_file.is_file():
+        _lines = [ln.strip() for ln in _ota_file.read_text(encoding="utf-8").splitlines()]
+        _ota_url = next((ln for ln in _lines if ln and not ln.startswith("#")), "")
 if _ota_url:
     if not re.fullmatch(r"https?://[^\s\"\\]+", _ota_url):
         raise SystemExit("CHIPO_OTA_URL must look like http://host:8003/xiaozhi/ota/")

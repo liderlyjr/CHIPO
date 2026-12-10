@@ -28,14 +28,18 @@ sudo docker logs -f xiaozhi-esp32-server
 ```
 Comprobar desde el navegador: `http://TU_IP_PUBLICA:8003/xiaozhi/ota/` debe responder con un texto del servidor.
 
-## 4. Compilar el firmware de prueba
-GitHub → Actions → **Build CHIPO firmware** → Run workflow → rama **servidor-propio** → en `ota_url` poner
-`http://TU_IP_PUBLICA:8003/xiaozhi/ota/` → descargar el artefacto y grabarlo como siempre (ESPTool-JS).
-Es la versión **0.90.0**: más alta que la de `main` a propósito, para que Chipo no se "actualice" solo de vuelta al servidor de XiaoZhi.
+## 4. Poner a Chipo a usar tu servidor (sin grabar a mano)
+Chipo se actualiza solo desde las Releases de GitHub, y eso no depende del servidor de XiaoZhi. Por eso:
+1. Cuando el servidor responda en el paso 3, escribir su dirección en el archivo `servidor-propio/OTA_URL`
+   (`http://TU_IP_PUBLICA:8003/xiaozhi/ota/`).
+2. Fusionar el PR de la versión **0.7.28**. GitHub compila y publica la Release, y Chipo se actualiza por OTA.
+   La dirección se compila dentro del firmware (CONFIG_OTA_URL).
+Hasta que no haya servidor y dirección, **no se fusiona**: si se hiciera antes, Chipo se quedaría sin voz.
 
-## 5. Volver atrás
-Grabar a mano con ESPTool-JS el firmware de `main` (la última Release `vX.Y.Z`, o la compilación de `main`). Con el
-firmware de `main` Chipo vuelve a xiaozhi.me. Esta rama no publica Releases ni se fusiona con `main`.
+## 5. Volver atrás (también por OTA)
+Dejar `servidor-propio/OTA_URL` vacío, subir `VERSION` (0.7.29) y fusionar: sale una Release nueva con el servidor de
+XiaoZhi y Chipo la instala solo. No hace falta grabar nada a mano, porque el actualizador mira GitHub, no el servidor.
+(Si el servidor propio no responde, Chipo sigue pudiendo actualizarse igual.)
 
 ## Notas
 - Habla en claro (http/ws, sin cifrar): vale para probar. Cuando funcione, activar `auth.enabled: true` con la MAC de Chipo.
