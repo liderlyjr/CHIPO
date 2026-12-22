@@ -59,6 +59,10 @@ public:
     void OnTap(int x, int y);           // a tap that was not a long press
     void OnTouchMove(int x, int y);     // finger down and moving: the eyes follow it
     void OnTouchEnd();
+    // A bar was touched at `percent` of its length.
+    void SetLevel(bool volume, int percent);
+    // Time since the last touch (or since something kept the screen awake).
+    uint32_t idle_ms() const { return Now() - last_activity_ms_; }
     bool BlocksWeatherTap(int y) const; // the weather screen must not open for this tap
     void Press(int action);             // a menu button
 
@@ -81,6 +85,7 @@ private:
     static void TimerCallback(lv_timer_t* timer);
     static void IndevCallback(lv_event_t* e);
     static void ButtonCallback(lv_event_t* e);
+    static void BarCallback(lv_event_t* e);
     uint32_t Now() const;
     void Build(const lv_font_t* font, const char* version);
     void Refresh();

@@ -5,5 +5,5 @@ idf_component_register(
          chipo_buddy_view.cpp
          chipo_buddy.cpp
     INCLUDE_DIRS "include"
-    REQUIRES chipo_drive lvgl log
+    REQUIRES chipo_drive chipo_fonts lvgl log
 )

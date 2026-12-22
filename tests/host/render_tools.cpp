@@ -97,21 +97,36 @@ int main(int argc, char** argv) {
     Accel(0.001f, 0.0f, 1.0f);
     Run(1200);
     Shot("tools_level_ok");
-    Accel(0, 1, 0);
-    Accel(0, 1, 0);
+    Accel(0.1f, -0.99f, 0);
+    Accel(0.1f, -0.99f, 0);
     Run(500);
     Shot("tools_level_upright");
     g_tools.Close();
 
-    // 8-ball.
-    g_tools.OnVoiceText("bola mágica");
+    // Launcher (button) and control panel (swipe down).
+    g_tools.Open(ChipoTools::Tool::Menu);
     Run(600);
-    Shot("tools_ball_wait");
-    g_tools.AskBall(g_now);
-    Run(500);
-    Shot("tools_ball_thinking");
-    Run(1500);
-    Shot("tools_ball_answer");
+    Shot("tools_menu");
+    g_tools.Close();
+    g_tools.Open(ChipoTools::Tool::Panel);
+    Run(600);
+    Shot("tools_panel");
+    g_tools.Close();
+
+    // Gravity ball (after its calibration) and artificial horizon.
+    g_tools.OnVoiceText("gravedad");
+    if (!g_tools.screen_shown()) g_tools.Open(ChipoTools::Tool::GravityBall);
+    for (int i = 0; i < 6; ++i) Accel(0, 0, 1);
+    Accel(0.05f, 0.04f, 1);
+    Run(400);
+    Shot("tools_gravity");
+    g_tools.Close();
+    g_tools.Open(ChipoTools::Tool::Horizon);
+    Accel(0.0f, -1.0f, 0.0f);
+    Accel(0.17f, -0.97f, 0.12f);
+    Accel(0.17f, -0.97f, 0.12f);
+    Run(400);
+    Shot("tools_horizon");
     g_tools.Close();
 
     // Canvas.

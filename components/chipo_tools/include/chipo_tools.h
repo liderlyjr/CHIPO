@@ -114,7 +114,9 @@ private:
     void MenuSetPage(int page);
     void MenuLaunch(int index);
     static void CanvasEvent(lv_event_t* e);
-    static void ButtonEvent(lv_event_t* e);
+    static void PaletteEvent(lv_event_t* e);
+    void BuildPalette();
+    void SetInk(int index);
     uint32_t Now() const;
     bool Play(const char* clip) { return hooks_.play_clip && hooks_.play_clip(clip); }
     void Build(int w, int h);
@@ -125,10 +127,8 @@ private:
     void UpdateHorizon(uint32_t now_ms);
     void UpdateSubtitle(uint32_t now_ms);
     void SetOpa(lv_obj_t* obj, int opa);
-    void DrawDot(int x, int y, int r);
-    void DrawStroke(const lv_point_t& from, const lv_point_t& to);
+    void DrawStroke(int x0, int y0, int x1, int y1);
     void AddDrawPoint(int x, int y, bool connect_to_previous);
-    void RedrawCanvas();
     void LayoutTempRow();
 
     Hooks hooks_;
@@ -148,7 +148,6 @@ private:
     lv_obj_t* time_label_ = nullptr;
     lv_obj_t* temp_row_ = nullptr;
     lv_obj_t* temp_num_ = nullptr;
-    lv_obj_t* temp_deg_ = nullptr;
     lv_obj_t* temp_unit_ = nullptr;
     float strip_opa_ = 0;
     char time_text_[8] = "";
@@ -177,9 +176,9 @@ private:
     lv_obj_t* lvl_cross_[2] = {};
     lv_obj_t* lvl_target_ = nullptr;
     lv_obj_t* lvl_angle_ = nullptr;
-    lv_obj_t* lvl_inner_ = nullptr;
     lv_obj_t* lvl_bar_ = nullptr;  // standing-up level: the world's horizontal line
     int lvl_bar_rot_ = 1 << 20;
+    lv_point_precise_t lvl_pts_[2] = {};
     float ax_ = 0, ay_ = 0, az_ = 1;
     bool have_accel_ = false;
     LevelReading level_{};
@@ -231,14 +230,13 @@ private:
     float horizon_zero_roll_ = 0.0f, horizon_zero_pitch_ = 0.0f;
     // canvas
     lv_obj_t* canvas_ = nullptr;
-    lv_obj_t* canvas_close_ = nullptr;
-    lv_obj_t* canvas_clear_ = nullptr;
+    lv_obj_t* palette_ = nullptr;
+    lv_obj_t* ink_mark_ = nullptr;   // child of the chosen colour block
+    int ink_ = 0;
     uint16_t* canvas_px_ = nullptr;  // w x h RGB565, owned here, handed to the LVGL canvas
     bool pen_down_ = false;
     long dots_ = 0;
-    std::array<lv_point_t, 1000> draw_points_{};
-    std::array<bool, 1000> draw_connect_{};
-    std::size_t draw_points_count_ = 0;
+    bool have_pen_last_ = false;
     int pen_last_x_ = 0, pen_last_y_ = 0;
     uint32_t pen_last_ms_ = 0;
 

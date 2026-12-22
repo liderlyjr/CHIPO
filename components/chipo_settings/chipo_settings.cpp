@@ -1,5 +1,7 @@
 #include "chipo_settings.h"
 
+#include "chipo_fonts.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -14,6 +16,9 @@ constexpr uint32_t kPink = 0xFF6FB5;   // soft pink, second accent
 constexpr uint32_t kGreen = 0x39FF88;
 constexpr uint32_t kAmber = 0xFFB000;
 constexpr uint32_t kRed = 0xFF3B30;
+constexpr uint32_t kTile = 0x1B1526, kTilePressed = 0x3A2C55;  // the surfaces of the CHIPO panels
+constexpr int kBlockRadius = 7;
+constexpr int kBarBlocks = 10;
 
 lv_obj_t* Box(lv_obj_t* parent, int x, int y, int w, int h, int radius, uint32_t color, int opa = 255) {
     lv_obj_t* o = lv_obj_create(parent);
@@ -35,26 +40,20 @@ lv_obj_t* Text(lv_obj_t* parent, const lv_font_t* font, int x, int y, int w, uin
     lv_obj_set_style_text_align(l, align, 0);
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(l, x, y);
-    lv_obj_set_size(l, w, 30);
+    lv_obj_set_size(l, w, 36);
     return l;
 }
 
-// A neon outlined button; returns it, the label is its first child.
+// A solid block button; returns it, the label is its first child.
 lv_obj_t* Button(lv_obj_t* parent, const lv_font_t* font, int x, int y, int w, int h, const char* text, uint32_t color) {
     lv_obj_t* b = lv_obj_create(parent);
     lv_obj_remove_style_all(b);
     lv_obj_set_pos(b, x, y);
     lv_obj_set_size(b, w, h);
-    lv_obj_set_style_radius(b, 14, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x001018), 0);
+    lv_obj_set_style_radius(b, kBlockRadius, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(kTile), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(b, lv_color_hex(color), 0);
-    lv_obj_set_style_border_width(b, 3, 0);
-    lv_obj_set_style_shadow_color(b, lv_color_hex(color), 0);
-    lv_obj_set_style_shadow_width(b, 12, 0);
-    lv_obj_set_style_shadow_opa(b, LV_OPA_50, 0);
-    lv_obj_set_style_bg_color(b, lv_color_hex(color), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(b, LV_OPA_40, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, lv_color_hex(kTilePressed), LV_STATE_PRESSED);
     lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t* l = lv_label_create(b);
@@ -65,22 +64,28 @@ lv_obj_t* Button(lv_obj_t* parent, const lv_font_t* font, int x, int y, int w, i
     return b;
 }
 
-lv_obj_t* Bar(lv_obj_t* parent, int x, int y, int w) {
-    lv_obj_t* b = lv_bar_create(parent);
-    lv_obj_remove_style_all(b);
-    lv_obj_set_pos(b, x, y);
-    lv_obj_set_size(b, w, 16);
-    lv_bar_set_range(b, 0, 100);
-    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x0A1A22), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(b, lv_color_hex(kCyan), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_grad_color(b, lv_color_hex(kPink), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_HOR, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
+// Ten blocks; the lit ones are the level. Touch or drag it to set the level.
+lv_obj_t* Bar(lv_obj_t* parent, int x, int y, int w, int h) {
+    lv_obj_t* b = Box(parent, x, y, w, h, 0, 0x000000, 0);
+    const int step = w / kBarBlocks;
+    for (int i = 0; i < kBarBlocks; ++i) Box(b, i * step + 3, 0, step - 6, h, 4, kTile);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_PRESS_LOCK);
+    lv_obj_set_ext_click_area(b, 8);
     return b;
+}
+
+void SetBar(lv_obj_t* bar, int percent, uint32_t rgb) {
+    const int lit = (percent + 5) / kBarBlocks;
+    for (int i = 0; i < kBarBlocks; ++i) {
+        const lv_color_t c = lv_color_hex(i < lit || (i == 0 && percent > 0) ? rgb : kTile);
+        lv_obj_t* o = lv_obj_get_child(bar, i);
+        if (!lv_color_eq(lv_obj_get_style_bg_color(o, LV_PART_MAIN), c)) lv_obj_set_style_bg_color(o, c, 0);
+    }
+}
+
+void SetText(lv_obj_t* label, const char* text) {
+    if (label && std::strcmp(lv_label_get_text(label), text) != 0) lv_label_set_text(label, text);
 }
 }  // namespace
 
@@ -93,10 +98,7 @@ bool ChipoSettings::Start(lv_obj_t* parent, Hooks hooks, const char* version, co
     if (running_) return true;
     if (!parent) return false;
     hooks_ = std::move(hooks);
-#if LV_FONT_MONTSERRAT_24
-    if (!font) font = &lv_font_montserrat_24;
-#endif
-    if (!font) font = lv_font_get_default();
+    if (!font) font = &chipo_font_36;
     int32_t w = lv_obj_get_width(parent), h = lv_obj_get_height(parent);
     if (w <= 0) w = 480;
     if (h <= 0) h = 480;
@@ -159,57 +161,59 @@ void ChipoSettings::Build(const lv_font_t* font, const char* version) {
     if (h <= 0) h = kLayoutH;
     // ---- battery indicator (top-right side, only while charging or low) -----------------------
     // Keep the centre clear for the clock and XiaoZhi/CHIPO status overlays.
-    indicator_ = Box(lv_screen_active(), std::max(8, w - 142), 8, 134, 34, 8, 0x000000, 0);
-    lv_obj_set_style_border_width(indicator_, 3, 0);
-    lv_obj_set_style_border_color(indicator_, lv_color_hex(kGreen), 0);
-    lv_obj_set_style_border_opa(indicator_, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_opa(indicator_, LV_OPA_TRANSP, 0);
-    indicator_fill_ = Box(indicator_, 3, 3, 10, 22, 4, kGreen);
-    indicator_text_ = Text(indicator_, font, 18, 0, 104, kGreen, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_set_height(indicator_text_, 28);
+    indicator_ = Box(lv_screen_active(), std::max(8, w - 128), 14, 104, 36, 0, 0x000000, 0);
+    lv_obj_t* cell = Box(indicator_, 72, 7, 28, 18, 4, 0x000000, 0);  // a little battery made of blocks
+    lv_obj_set_style_border_width(cell, 3, 0);
+    lv_obj_set_style_border_color(cell, lv_color_hex(kGreen), 0);
+    Box(indicator_, 101, 12, 3, 8, 0, kGreen);
+    indicator_fill_ = Box(cell, 5, 5, 4, 8, 0, kGreen);
+    indicator_text_ = Text(indicator_, font, 0, 0, 66, kGreen, LV_TEXT_ALIGN_RIGHT);
     lv_obj_add_flag(indicator_, LV_OBJ_FLAG_HIDDEN);
 
     // ---- menu ---------------------------------------------------------------------------------
     menu_ = Box(lv_screen_active(), 0, 0, w, h, 0, 0x000000);
     lv_obj_add_flag(menu_, LV_OBJ_FLAG_CLICKABLE);  // swallows the taps: nothing under the menu reacts
     lv_obj_add_flag(menu_, LV_OBJ_FLAG_HIDDEN);
-    // Wider panels (2.16": 480 px) get a wider menu: same rows, longer bars and buttons, centred.
+    // Two level rows, three lines of facts and three buttons, on one 440-wide column centred on the screen.
     const int cw = std::min(std::max(w, kLayoutW), 440);
     const int ox = (w - cw) / 2;
     const int oy = h > kLayoutH ? (h - kLayoutH) / 2 : 0;
-    const int bar_x = 24 + 64 + 14, bar_w = cw - 2 * bar_x, plus_x = cw - 24 - 64;
-    const int half_w = (cw - 48 - 16) / 2;
+    const int m = 10, sq = 56, bar_x = m + sq + 12, bar_w = (cw - 2 * bar_x) / kBarBlocks * kBarBlocks, plus_x = cw - m - sq;
+    const int third = (cw - 2 * m - 24) / 3;
     lv_obj_t* content = Box(menu_, ox, oy, cw, kLayoutH, 0, 0x000000, 0);
-    lv_obj_set_style_bg_opa(content, LV_OPA_TRANSP, 0);
-    lv_obj_t* title = Text(content, font, 0, 18, cw, kCyan, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_text(title, "AJUSTES");
-    lv_obj_set_style_text_letter_space(title, 4, 0);
+    lv_obj_t* title = Text(content, font, 0, 0, cw, 0xE2C8FF, LV_TEXT_ALIGN_CENTER);
+    lv_label_set_text(title, "Ajustes");
 
-    lv_obj_t* l_vol = Text(content, font, 24, 68, 160, 0xFFFFFF, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t* l_vol = Text(content, font, m, 44, 200, 0xFFFFFF, LV_TEXT_ALIGN_LEFT);
     lv_label_set_text(l_vol, "Volumen");
-    val_vol_ = Text(content, font, cw - 24 - 140, 68, 140, kCyan, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_t* b0 = Button(content, font, 24, 104, 64, 50, "-", kCyan);
-    bar_vol_ = Bar(content, bar_x, 121, bar_w);
-    lv_obj_t* b1 = Button(content, font, plus_x, 104, 64, 50, "+", kCyan);
+    val_vol_ = Text(content, font, cw - m - 140, 44, 140, kCyan, LV_TEXT_ALIGN_RIGHT);
+    lv_obj_t* b0 = Button(content, font, m, 84, sq, sq, "-", kCyan);
+    bar_vol_ = Bar(content, bar_x, 94, bar_w, 36);
+    lv_obj_t* b1 = Button(content, font, plus_x, 84, sq, sq, "+", kCyan);
 
-    lv_obj_t* l_bri = Text(content, font, 24, 176, 160, 0xFFFFFF, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t* l_bri = Text(content, font, m, 154, 200, 0xFFFFFF, LV_TEXT_ALIGN_LEFT);
     lv_label_set_text(l_bri, "Brillo");
-    val_bri_ = Text(content, font, cw - 24 - 140, 176, 140, kPink, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_t* b2 = Button(content, font, 24, 212, 64, 50, "-", kPink);
-    bar_bri_ = Bar(content, bar_x, 229, bar_w);
-    lv_obj_t* b3 = Button(content, font, plus_x, 212, 64, 50, "+", kPink);
+    val_bri_ = Text(content, font, cw - m - 140, 154, 140, kPink, LV_TEXT_ALIGN_RIGHT);
+    lv_obj_t* b2 = Button(content, font, m, 194, sq, sq, "-", kPink);
+    bar_bri_ = Bar(content, bar_x, 204, bar_w, 36);
+    lv_obj_t* b3 = Button(content, font, plus_x, 194, sq, sq, "+", kPink);
+    for (lv_obj_t* bar : {bar_vol_, bar_bri_}) {
+        lv_obj_add_event_cb(bar, BarCallback, LV_EVENT_PRESSED, this);
+        lv_obj_add_event_cb(bar, BarCallback, LV_EVENT_PRESSING, this);
+        lv_obj_add_event_cb(bar, BarCallback, LV_EVENT_RELEASED, this);
+    }
 
-    info_bat_ = Text(content, font, 24, 292, cw - 48, kGreen, LV_TEXT_ALIGN_LEFT);
-    info_wifi_ = Text(content, font, 24, 326, cw - 48 - 150, kCyan, LV_TEXT_ALIGN_LEFT);
-    info_ver_ = Text(content, font, 24, 360, cw - 48, 0x9AA7B2, LV_TEXT_ALIGN_LEFT);
+    info_bat_ = Text(content, font, m, 266, cw - 2 * m, kGreen, LV_TEXT_ALIGN_LEFT);
+    info_wifi_ = Text(content, font, m, 302, cw - 2 * m, 0xE2C8FF, LV_TEXT_ALIGN_LEFT);
+    info_ver_ = Text(content, font, m, 338, cw - 2 * m, 0x9A86BE, LV_TEXT_ALIGN_LEFT);
     char buf[64];
     std::snprintf(buf, sizeof(buf), "CHIPO OS %s", version);
     lv_label_set_text(info_ver_, buf);
 
-    lv_obj_t* b6 = Button(content, font, cw - 24 - 150, 322, 150, 34, "Cambiar Wi-Fi", kCyan);
-    lv_obj_t* b4 = Button(content, font, 24, 394, half_w, 46, "Reiniciar", kPink);
+    lv_obj_t* b6 = Button(content, font, m, 386, third, 58, "Wi-Fi", 0xE2C8FF);
+    lv_obj_t* b4 = Button(content, font, m + third + 12, 386, third, 58, "Reiniciar", kPink);
     restart_label_ = lv_obj_get_child(b4, 0);
-    lv_obj_t* b5 = Button(content, font, 24 + half_w + 16, 394, half_w, 46, "Cerrar", kCyan);
+    lv_obj_t* b5 = Button(content, font, m + 2 * (third + 12), 386, third, 58, "Cerrar", 0xFFFFFF);
 
     lv_obj_t* buttons[kActionCount] = {b0, b1, b2, b3, b4, b5, b6};
     for (int i = 0; i < kActionCount; ++i) {
@@ -221,16 +225,16 @@ void ChipoSettings::Build(const lv_font_t* font, const char* version) {
 void ChipoSettings::Refresh() {
     if (!menu_) return;
     char buf[48];
-    lv_bar_set_value(bar_vol_, volume_, LV_ANIM_OFF);
+    SetBar(bar_vol_, volume_, kCyan);
     std::snprintf(buf, sizeof(buf), "%d %%", volume_);
-    lv_label_set_text(val_vol_, buf);
-    lv_bar_set_value(bar_bri_, brightness_, LV_ANIM_OFF);
+    SetText(val_vol_, buf);
+    SetBar(bar_bri_, brightness_, kPink);
     std::snprintf(buf, sizeof(buf), "%d %%", brightness_);
-    lv_label_set_text(val_bri_, buf);
-    lv_label_set_text(info_bat_, (std::string("Bateria  ") + battery_.text).c_str());
+    SetText(val_bri_, buf);
+    SetText(info_bat_, (std::string("Batería  ") + battery_.text).c_str());
     WifiView wv;
     if (hooks_.wifi) hooks_.wifi(&wv);
-    lv_label_set_text(info_wifi_, ("Wi-Fi  " + WifiText(wv)).c_str());
+    SetText(info_wifi_, ("Wi-Fi  " + WifiText(wv)).c_str());
 }
 
 void ChipoSettings::Open() {
@@ -330,7 +334,7 @@ void ChipoSettings::Press(int action) {
             if (hooks_.restart) hooks_.restart();
         } else {
             restart_armed_until_ms_ = Now() + kRestartArmMs;
-            lv_label_set_text(restart_label_, "Seguro?");
+            lv_label_set_text(restart_label_, "¿Seguro?");
         }
         break;
     case kClose:
@@ -380,13 +384,17 @@ void ChipoSettings::UpdateBattery(uint32_t now_ms) {
     if (show) {
         const uint32_t color = battery_.state == BatteryState::Charging ? kGreen
                              : battery_.state == BatteryState::Critical ? kRed : kAmber;
-        lv_obj_set_style_border_color(indicator_, lv_color_hex(color), 0);
-        lv_obj_set_style_bg_color(indicator_fill_, lv_color_hex(color), 0);
-        lv_obj_set_style_text_color(indicator_text_, lv_color_hex(color), 0);
+        const lv_color_t c = lv_color_hex(color);
+        if (!lv_color_eq(lv_obj_get_style_bg_color(indicator_fill_, LV_PART_MAIN), c)) {
+            lv_obj_set_style_bg_color(indicator_fill_, c, 0);
+            lv_obj_set_style_text_color(indicator_text_, c, 0);
+            lv_obj_set_style_border_color(lv_obj_get_parent(indicator_fill_), c, 0);
+            lv_obj_set_style_bg_color(lv_obj_get_child(indicator_, 1), c, 0);
+        }
         char buf[16];
-        std::snprintf(buf, sizeof(buf), "%d %%", battery_.percent);
-        lv_label_set_text(indicator_text_, buf);
-        lv_obj_set_width(indicator_fill_, std::max(4, (battery_.percent * 14) / 100));
+        std::snprintf(buf, sizeof(buf), "%d%%", battery_.percent);
+        SetText(indicator_text_, buf);
+        lv_obj_set_width(indicator_fill_, std::max(3, (battery_.percent * 18) / 100));
     }
     if (open_) Refresh();
 }
@@ -427,7 +435,7 @@ void ChipoSettings::Step(uint32_t now_ms) {
     }
     if (indicator_visible_ && battery_.state == BatteryState::Critical) {  // blinks when nearly empty
         lv_obj_set_style_opa(indicator_, ((now_ms / 1000) % 2) ? LV_OPA_40 : LV_OPA_COVER, 0);
-    } else if (indicator_) {
+    } else if (indicator_ && lv_obj_get_style_opa(indicator_, LV_PART_MAIN) != LV_OPA_COVER) {
         lv_obj_set_style_opa(indicator_, LV_OPA_COVER, 0);
     }
     int dx = 0, dy = 0;
@@ -482,6 +490,40 @@ void ChipoSettings::IndevCallback(lv_event_t* e) {
     }
     default: break;
     }
+}
+
+// Touching or dragging a bar sets its level in steps of 10. The chime sounds once, when the finger leaves.
+void ChipoSettings::BarCallback(lv_event_t* e) {
+    auto* self = static_cast<ChipoSettings*>(lv_event_get_user_data(e));
+    if (!self || !self->running_ || !self->open_) return;
+    auto* bar = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+    const bool volume = bar == self->bar_vol_;
+    if (lv_event_get_code(e) == LV_EVENT_RELEASED) {
+        if (volume && self->hooks_.play_clip) self->hooks_.play_clip("buddy_chime");
+        return;
+    }
+    lv_point_t p{0, 0};
+    lv_indev_t* in = lv_event_get_indev(e);
+    if (!in) return;
+    lv_indev_get_point(in, &p);
+    lv_area_t a;
+    lv_obj_get_coords(bar, &a);
+    self->SetLevel(volume, static_cast<int>((p.x - a.x1) * 100 / std::max<int32_t>(1, a.x2 - a.x1 + 1)));
+}
+
+void ChipoSettings::SetLevel(bool volume, int percent) {
+    if (!running_ || !open_) return;
+    opened_ms_ = Now();
+    int v = std::clamp((percent + 9) / 10 * 10, volume ? 0 : 5, 100);
+    if (v == (volume ? volume_ : brightness_)) return;
+    if (volume) {
+        volume_ = v;
+        if (hooks_.set_volume) hooks_.set_volume(v);
+    } else {
+        brightness_ = user_brightness_ = v;
+        if (hooks_.set_brightness) hooks_.set_brightness(v, true);
+    }
+    Refresh();
 }
 
 void ChipoSettings::ButtonCallback(lv_event_t* e) {

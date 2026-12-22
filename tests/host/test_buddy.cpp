@@ -26,6 +26,7 @@ struct Harness {
     std::vector<std::string> clips, notes, scenes;
     bool clips_exist = true, busy = false, drive = false;
     BuddyWallTime wall;
+    int saved_alarm = -1, alarm_writes = 0;
 
     bool Start() {
         ChipoBuddy::Hooks h;
@@ -36,6 +37,8 @@ struct Harness {
         h.clock = [] { return g_now; };
         h.wall_time = [this](BuddyWallTime* o) { *o = wall; return wall.valid; };
         h.scene = [this](const char* w) { scenes.push_back(w); };
+        h.load_alarm = [this] { return saved_alarm; };
+        h.save_alarm = [this](int m) { saved_alarm = m; ++alarm_writes; };
         return buddy.Start(lv_screen_active(), std::move(h));
     }
     void Run(uint32_t ms) {
@@ -125,6 +128,51 @@ int main() {
         CHECK(!h.buddy.ringing(), "the pomodoro does not ring until touched");
         h.buddy.OnVoiceText("para el pomodoro");
         CHECK(h.buddy.engine().pomodoro_phase() == PomodoroPhase::Off, "stopped");
+    }
+
+    std::printf("== stopwatch, hour on demand, stop all, saved alarm\n");
+    {
+        Harness h;
+        h.saved_alarm = 7 * 60 + 15;
+        h.Start();
+        CHECK(h.buddy.engine().alarm_set() && h.buddy.engine().alarm_hour() == 7 && h.buddy.engine().alarm_minute() == 15 && h.buddy.pending(),
+              "an alarm set before a restart is still there");
+        h.buddy.OnVoiceText("cancela la alarma");
+        h.Run(500);
+        CHECK(h.saved_alarm == -1 && !h.buddy.pending(), "cancelled: also from the storage (%d)", h.saved_alarm);
+        h.buddy.OnVoiceText("despiértame a las 8 y media");
+        h.Run(500);
+        CHECK(h.saved_alarm == 8 * 60 + 30, "a new alarm is saved (%d)", h.saved_alarm);
+        const int writes = h.alarm_writes;
+        h.Run(5000);
+        CHECK(h.alarm_writes == writes, "written once, not on every tick");
+        h.SetWall(8, 30);
+        h.Run(500);
+        CHECK(h.buddy.ringing() && h.saved_alarm == -1, "it rings once and is forgotten");
+        h.buddy.OnTouch(true);
+
+        h.SetWall(9, 41);
+        h.buddy.OnVoiceText("cronómetro");
+        h.Run(20000);
+        CHECK(h.buddy.Debug().shown && std::string(h.buddy.Debug().digits) == "0020", "stopwatch on screen (%s)", h.buddy.Debug().digits);
+        h.buddy.OnVoiceText("qué hora es");
+        h.Run(500);
+        CHECK(std::string(h.buddy.Debug().digits) == "0941", "the hour, not the stopwatch (%s)", h.buddy.Debug().digits);
+        h.Run(7000);
+        CHECK(h.buddy.Debug().shown && std::string(h.buddy.Debug().digits).substr(0, 2) == "00", "then the stopwatch again (%s)", h.buddy.Debug().digits);
+        h.buddy.OnVoiceText("para el cronómetro");
+        h.Run(14000);
+        CHECK(!h.buddy.Debug().shown, "a stopped stopwatch leaves");
+        h.buddy.OnVoiceText("qué hora es");
+        h.Run(500);
+        CHECK(std::string(h.buddy.Debug().digits) == "0941", "the hour after using the stopwatch (%s)", h.buddy.Debug().digits);
+        h.Run(7000);
+        h.buddy.OnVoiceText("cronómetro");
+        h.buddy.OnVoiceText("temporizador de 5 minutos");
+        h.Run(1000);
+        h.buddy.StopAll();
+        h.Run(1000);
+        CHECK(!h.buddy.pending() && !h.buddy.Debug().shown, "stop all: nothing runs, nothing shown");
     }
 
     std::printf("== alarm: ring, snooze by tap, stop by voice\n");

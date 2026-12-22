@@ -26,6 +26,8 @@ public:
         std::function<uint32_t()> clock;                     // ms, defaults to lv_tick_get
         std::function<bool(BuddyWallTime* out)> wall_time;   // real local time if known
         std::function<void(const char* which)> scene;        // "night" / "morning": Home Assistant
+        std::function<int()> load_alarm;                     // minute of the day of the saved alarm, -1 if none
+        std::function<void(int minute)> save_alarm;          // same meaning: the alarm survives a restart
     };
 
     ChipoBuddy();
@@ -48,7 +50,15 @@ public:
     // A pomodoro is running: fraction of the current period still to go (0..1) and whether it is a work period.
     bool PomodoroProgress(float* remaining_fraction, bool* work) const;
 
+    // Stops everything that counts (panel button "Parar"): timer, pomodoro, stopwatch, ringing. Not the alarm.
+    void StopAll();
+
     bool bedtime() const { return bedtime_; }
+    // Something here must not be interrupted (a restart would lose it): countdown, alarm, ringing, bedside clock.
+    bool pending() const {
+        return engine_.timer_active() || engine_.pomodoro_phase() != PomodoroPhase::Off || engine_.stopwatch_running() ||
+               engine_.alarm_set() || ringing() || bedtime_ || desk_clock_;
+    }
     bool ringing() const { return ring_ != Ring::None; }
     bool screen_shown() const { return view_.IsShown(); }
     const BuddyEngine& engine() const { return engine_; }
@@ -74,6 +84,8 @@ private:
     void LeaveBedtime();
     void Render(uint32_t now_ms);
     bool WallNow(BuddyWallTime* out) const;
+    void SaveAlarm();
+    bool ShowingClock(uint32_t now_ms) const { return clock_on_ && !BuddyReached(now_ms, clock_until_); }
     void Scene(const char* which) { if (hooks_.scene) hooks_.scene(which); }
 
     Hooks hooks_;
@@ -86,6 +98,9 @@ private:
 
     uint32_t peek_until_ = 0;
     bool peeking_ = false;
+    bool clock_on_ = false;       // "what time is it": the hour for a moment, even with a countdown running
+    uint32_t clock_until_ = 0;
+    int saved_alarm_ = -1;
     Ring ring_ = Ring::None;
     uint32_t ring_started_ = 0, next_sound_ = 0;
     int ring_plays_ = 0;

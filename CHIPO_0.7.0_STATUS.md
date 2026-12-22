@@ -86,3 +86,25 @@
 ## 0.7.26 — modo Drive con la pantalla hacia arriba (plano)
 - Antes el modo coche solo aceptaba el aparato vertical (soporte); plano no aprendía el eje delante/atrás y no reaccionaba a acelerar ni frenar.
 - Ahora acepta también postura plana (pantalla arriba o abajo): al quedarse quieto un segundo aprende la gravedad, y el primer empujón al arrancar desde parado le dice hacia dónde es "adelante" (cualquier dirección del plano). Después reconoce aceleración, frenada, curvas y baches. Probado en PC en cuatro orientaciones planas; sin probar aún en coche real.
+
+## 0.7.29 — diseño pixel en todas las pantallas, más fluidez y fallos corregidos
+(La 0.7.28 está reservada por el PR #60, servidor propio, sin fusionar.)
+
+**Diseño**
+- Un solo estilo: bloques sobre negro puro, violeta oscuro para las superficies y la fuente pixel Jersey 10 (OFL) con acentos y eñes. Ya no salen cuadraditos ni textos cortados.
+- Las emociones cambian la forma de los ojos: arcos (contento), corazones, párpado caído (triste), ceño (enfadado), pupila (sorprendido). Los ojos en reposo son los mismos.
+- Reloj, temporizador y Pomodoro con números de bloques grandes y una fila que se va vaciando. Panel con acceso a Ajustes y "Parar todo". Ajustes: barras que se tocan o arrastran. Pizarra negra con cinco colores y borrar, usable hasta las esquinas.
+
+**Fluidez** (medido en PC, tiras de 480x20 como la placa; no son tiempos de la placa)
+- Horizonte: de 3,9 a 0,36 millones de px/s. Aparición del reloj: de 3,1 a 0,44 millones de px/s y unas 20 veces menos CPU. Nivel: de 0,49 a 0,28.
+- Los ojos se deslizan de 2 en 2 px a 30 pasos/s en vez de saltar de 14 en 14.
+- Textos, colores y opacidades solo se tocan si cambian. Pizarra: un trazo rápido se repinta entero (antes podía dejar huecos) y no se ralentiza tras 1.000 puntos.
+
+**Fallos corregidos**
+- Apagado con algo en marcha: pasado el primer minuto de reposo, XiaoZhi dejaba de mirar si había actividad; un reloj, temporizador o Drive iniciado con el dedo se apagaba igualmente. Tocar la pantalla cuenta ahora como uso.
+- Las actualizaciones esperan a que no haya temporizador, Pomodoro, alarma, modo noche ni Drive.
+- La alarma se guarda y sobrevive a un reinicio.
+- "¿Qué hora es?" enseñaba el cronómetro si se había usado; "cancela" y "Parar" no lo paraban.
+- Drive: si se salía marcha atrás (o con el volante girado, en plano), acelerar y frenar quedaban cambiados todo el viaje. Ahora la primera curva lo corrige. También funciona si se activa con el coche ya en marcha (unos 8 s para situarse). En la mano y plano, "adelante" es hacia la parte de arriba de la pantalla.
+
+**Sin probar en la placa ni en un coche.**

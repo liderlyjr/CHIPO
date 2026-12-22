@@ -91,6 +91,11 @@ int main() {
         CHECK(r.brightness == 5, "brightness never below 5 (%d)", r.brightness);
         r.s.Press(ChipoSettings::kBriUp);
         CHECK(r.brightness == 15, "brightness +10");
+        r.s.SetLevel(true, 62);
+        CHECK(r.volume == 70, "touching the volume bar sets it in steps of 10 (%d)", r.volume);
+        r.s.SetLevel(false, -20);
+        CHECK(r.brightness == 5, "dragging past the end keeps the screen visible (%d)", r.brightness);
+        r.s.SetLevel(true, 0);
         r.s.Press(ChipoSettings::kRestart);
         CHECK(!r.restarted && r.s.Debug().restart_armed, "restart asks to be confirmed");
         r.Run(4000);

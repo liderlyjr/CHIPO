@@ -67,6 +67,8 @@ public:
 private:
     void ComputeAxes();
     void Capture(const float a[3]);
+    void LearnHandedness(const float a[3], const float w[3], float dt_ms);
+    void ForwardFromCurve(float yaw_dps, float dt_ms);
 
     bool mirror_x_;
     DriveSensitivity sens_ = DriveSensitivity::Normal;
@@ -89,6 +91,19 @@ private:
     int h_axis_ = 0;
     bool flat_ = false;           // mounted lying flat (screen up/down): car axes learned from the first push
     bool heading_known_ = false;
+    float a_long_[3] = {0, 0, 0};  // very slow low-pass (3 s): gravity while the car is already moving
+    float tilt_long_ = 0;          // slow average of the rotation that is not about gravity
+    uint32_t search_ms_ = 0;       // time without a mount reference
+
+    // Which way the gyroscope turns relative to the accelerometer axes, checked against gravity while CHIPO is being
+    // handled (0: not known yet). A curve can only tell where forward is once this is known.
+    int gyro_sign_ = 0;
+    float hand_score_ = 0, hand_energy_ = 0;
+    float prev_a_[3] = {0, 0, 0};
+    bool have_prev_ = false;
+    // Forward seen in the current curve: the turn itself says it (velocity = acceleration x turn), whatever the first push was.
+    float curve_dir_[3] = {0, 0, 0};
+    uint32_t curve_dir_ms_ = 0;
     uint32_t off_mount_ms_ = 0;
 
     // Forward direction.

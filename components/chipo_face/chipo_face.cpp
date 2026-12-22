@@ -42,7 +42,11 @@ constexpr float kEyeGap = 34.0f;
 constexpr float kMouthCenterY = 162.0f;
 constexpr int32_t kDotsY = 196;
 
+#if CHIPO_FACE_PIXEL
+constexpr uint32_t kStepPeriodMs = 33;  // 30 steps per second: one per screen refresh, the block eyes are cheap
+#else
 constexpr uint32_t kStepPeriodMs = 40;  // 25 animation steps per second
+#endif
 // Asleep the face only breathes (a 4 s swing of a couple of pixels): 10 steps per second look the same and cost far
 // less CPU and display traffic. It matters most on the charger, where CHIPO stays asleep for good. Must stay <= 100 ms
 // (Step() clamps dt to 0.1 s) and short enough that a touch or a jolt still wakes it up promptly.
@@ -245,6 +249,22 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     StyleGlow(right_eye_, kEyeCore, 0);
     StylePupil(left_pupil_);
     StylePupil(right_pupil_);
+#if CHIPO_FACE_PIXEL
+    cut_key_[0] = cut_key_[1] = 0;
+    // Black blocks that carve the expression out of the solid eye (arch, heart, slanted lid, small pupil). They are
+    // children of the eye: they move and are clipped with it, and cost nothing while the eye is plain.
+    for (int e = 0; e < 2; ++e) {
+        for (auto& cut : eye_cut_[e]) {
+            cut = lv_obj_create(e == 0 ? left_eye_ : right_eye_);
+            if (!cut) continue;
+            lv_obj_remove_style_all(cut);
+            lv_obj_set_style_bg_color(cut, lv_color_black(), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(cut, LV_OPA_COVER, LV_PART_MAIN);
+            MakeInert(cut);
+            lv_obj_add_flag(cut, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+#endif
     // Two specular highlights on every pupil (a big and a small one) make the eyes look wet and deep.
     // They are children of the pupil: they move with it and are clipped when it shrinks.
     for (lv_obj_t* pupil : {left_pupil_, right_pupil_}) {
@@ -341,6 +361,9 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     for (int i = 0; i < 3; ++i) {
         StyleGlow(dots_[i], kEyeLilac, 0);
         lv_obj_set_size(dots_[i], S(8), S(8));
+#if CHIPO_FACE_PIXEL
+        lv_obj_set_style_radius(dots_[i], S(1), LV_PART_MAIN);  // blocks, like the eyes
+#endif
         lv_obj_set_pos(dots_[i], S(kCenterX) + S((i - 1) * 22 - 4), S(kDotsY));
         lv_obj_add_flag(dots_[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -1426,13 +1449,34 @@ void ChipoFace::Step(uint32_t now_ms) {
             layout.eye_h = static_cast<int16_t>(std::lround(nh));
             layout.right_eye_h = static_cast<int16_t>(std::lround(nrh));
         }
-        if (layout.eye_arc != 0) {  // happy / sleepy arcs become squinted lines
-            const int old_h = layout.eye_h, old_rh = layout.right_eye_h;
-            layout.eye_h = static_cast<int16_t>(cell);
-            layout.right_eye_h = static_cast<int16_t>(cell);
-            layout.eye_y = static_cast<int16_t>(layout.eye_y + (old_h - layout.eye_h) / 2);
-            layout.right_eye_y = static_cast<int16_t>(layout.right_eye_y + (old_rh - layout.right_eye_h) / 2);
-            layout.eye_arc = 0;
+        // The expression is the shape of the block, not only its colour.
+        EyeCut cut = EyeCut::None;
+        if (mood == Mood::Normal) {
+            switch (emotion) {
+            case Emotion::Happy: case Emotion::Laugh: case Emotion::Dance: cut = EyeCut::Arch; break;
+            case Emotion::Love: cut = EyeCut::Heart; break;
+            case Emotion::Sad: cut = EyeCut::Sad; break;
+            case Emotion::Grumpy: cut = EyeCut::Angry; break;
+            case Emotion::Surprised: case Emotion::Whee: case Emotion::No: cut = EyeCut::Pupil; break;
+            default: if (shown == State::Error) cut = EyeCut::Sad; break;
+            }
+        } else if (mood == Mood::Startled) {
+            cut = EyeCut::Pupil;
+        }
+        const int cy_l = layout.eye_y + layout.eye_h / 2, cy_r = layout.right_eye_y + layout.right_eye_h / 2;
+        int fixed_h = 0;  // shapes that need their own height
+        if (cut == EyeCut::Arch) fixed_h = emotion == Emotion::Laugh && ((now_ms / 160) & 1) != 0 ? 5 : 6;
+        else if (cut == EyeCut::Heart) fixed_h = 9;
+        else if (layout.eye_arc != 0) fixed_h = 1;  // asleep: two closed lines
+        layout.eye_arc = 0;
+        if (fixed_h > 0) {
+            layout.eye_h = layout.right_eye_h = static_cast<int16_t>(fixed_h * cell);
+            if (cut == EyeCut::Heart) {  // a heart is 9 x 9: centred where the eye was
+                const int w = 9 * cell;
+                layout.left_eye_x = static_cast<int16_t>(layout.left_eye_x + (layout.eye_w - w) / 2);
+                layout.right_eye_x = static_cast<int16_t>(layout.right_eye_x + (layout.eye_w - w) / 2);
+                layout.eye_w = static_cast<int16_t>(w);
+            }
         }
         // While talking the eyes squash one cell with the voice, sampled every 160 ms so it does not flicker.
         if (now_ms >= pixel_bob_next_ms_) {
@@ -1440,21 +1484,23 @@ void ChipoFace::Step(uint32_t now_ms) {
             pixel_bob_ = shown == State::Speaking && layout.mouth_h > Round16(10.0f * fs_);
         }
         const bool talk_bob = pixel_bob_ && shown == State::Speaking;
-        if (drive_mode_) {
-            // In the car the face stays put (moving it repaints the whole screen); curves, braking and bumps show in the
-            // wheel, the road, the speed streaks and a hop of the shades.
-            layout.face_dx = 0;
-            layout.face_dy = 0;
-        }
+        const float drift_x = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dx);
+        const float drift_y = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dy);
+        // The eyes move, never the face object: it is as big as the screen, so moving it repaints all of it.
+        layout.face_dx = 0;
+        layout.face_dy = 0;
+        // Sizes stay on the block grid; positions follow in small steps, so a glance glides instead of jumping a block.
+        constexpr int kGlide = 2;
+        auto glide = [](float v) { return static_cast<int16_t>(std::lround(v / kGlide) * kGlide); };
+        const int old_w = layout.eye_w;
         layout.eye_w = std::max<int16_t>(cell * 2, snap(layout.eye_w));
         layout.eye_h = std::max<int16_t>(cell, snap(layout.eye_h));
         layout.right_eye_h = std::max<int16_t>(cell, snap(layout.right_eye_h));
-        layout.eye_y = snap(layout.eye_y);
-        layout.right_eye_y = snap(layout.right_eye_y);
-        layout.left_eye_x = snap(layout.left_eye_x);
-        layout.right_eye_x = snap(layout.right_eye_x);
-        layout.face_dx = snap(layout.face_dx);
-        layout.face_dy = snap(layout.face_dy);
+        const float half = static_cast<float>(layout.eye_w - old_w) / 2.0f;
+        layout.left_eye_x = glide(static_cast<float>(layout.left_eye_x) - half + drift_x);
+        layout.right_eye_x = glide(static_cast<float>(layout.right_eye_x) - half + drift_x);
+        layout.eye_y = glide(static_cast<float>(cy_l) - static_cast<float>(layout.eye_h) / 2.0f + drift_y);
+        layout.right_eye_y = glide(static_cast<float>(cy_r) - static_cast<float>(layout.right_eye_h) / 2.0f + drift_y);
         if (talk_bob) {  // squash the eyes one cell (only a thin strip repaints, a hop would repaint both eyes)
             layout.eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.eye_h - cell));
             layout.right_eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.right_eye_h - cell));
@@ -1462,6 +1508,17 @@ void ChipoFace::Step(uint32_t now_ms) {
         layout.pupils_visible = layout.right_pupil_visible = false;
         layout.brows_visible = false;
         layout.blush_visible = false;
+        {
+            int px = 0, py = 0;  // pupil offset in blocks
+            if (emotion == Emotion::No) px = ((now_ms / 200) & 1) != 0 ? 2 : -2;
+            if (emotion == Emotion::Whee) {
+                static constexpr int8_t kOrbit[8][2] = {{2, 0}, {2, 2}, {0, 2}, {-2, 2}, {-2, 0}, {-2, -2}, {0, -2}, {2, -2}};
+                const auto& o = kOrbit[(now_ms / 80) & 7];
+                px = o[0]; py = o[1];
+            }
+            CutEye(0, cut, layout.eye_w / cell, layout.eye_h / cell, cell, px, py);
+            CutEye(1, cut, layout.eye_w / cell, layout.right_eye_h / cell, cell, px, py);
+        }
         UpdateGlasses(layout, dt);  // after the snapping: the shades sit on the same grid as the eyes
         {   // the opaque shades cover the eyes: hide them, so a blink under the glasses does not repaint the lenses
             const bool cover = glasses_t_ > 0.97f;
@@ -1494,6 +1551,64 @@ void ChipoFace::Step(uint32_t now_ms) {
     }
 #endif
 }
+
+#if CHIPO_FACE_PIXEL
+// Carves one eye of w x h blocks. Only touches the objects when the shape changes.
+void ChipoFace::CutEye(int eye, EyeCut kind, int w, int h, int cell, int px, int py) {
+    if (h < 3 || (kind == EyeCut::Pupil && h < 5)) kind = EyeCut::None;  // blinking: a plain line
+    const uint32_t key = 1u + static_cast<uint32_t>(kind) + 16u * static_cast<uint32_t>(w) + 1024u * static_cast<uint32_t>(h) +
+                         (kind == EyeCut::Pupil ? (static_cast<uint32_t>(px + 8) << 16) + (static_cast<uint32_t>(py + 8) << 20) : 0u);
+    if (key == cut_key_[eye]) return;
+    cut_key_[eye] = key;
+    int n = 0;
+    auto cut = [&](int x, int y, int cw, int ch) {
+        if (n >= kEyeCuts || !eye_cut_[eye][n] || cw <= 0 || ch <= 0) return;
+        lv_obj_t* o = eye_cut_[eye][n++];
+        lv_obj_set_pos(o, x * cell, y * cell);
+        lv_obj_set_size(o, cw * cell, ch * cell);
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    };
+    // `x` counted from the outer side of the eye (left eye: its left side).
+    auto cut_outer = [&](int x, int y, int cw) { cut(eye == 0 ? x : w - x - cw, y, cw, 1); };
+    switch (kind) {
+    case EyeCut::Arch:  // like an upside-down U with stepped shoulders
+        cut(0, 0, 1, 1);
+        cut(w - 1, 0, 1, 1);
+        cut(3, h - 1, w - 6, 1);
+        cut(2, 3, w - 4, h - 4);
+        cut(2, h - 1, 1, 1);
+        cut(w - 3, h - 1, 1, 1);
+        cut(3, 2, w - 6, 1);
+        break;
+    case EyeCut::Heart: {  // 9 x 9
+        cut(0, 0, 1, 1); cut(4, 0, 1, 2); cut(8, 0, 1, 1);
+        static constexpr int8_t kSide[4] = {1, 2, 3, 4};  // blocks missing on each side, rows 5..8
+        for (int i = 0; i < 4; ++i) {
+            cut(0, 5 + i, kSide[i], 1);
+            cut(w - kSide[i], 5 + i, kSide[i], 1);
+        }
+        break;
+    }
+    case EyeCut::Sad:  // the lid falls towards the outside
+        cut_outer(0, 0, w * 3 / 4);
+        cut_outer(0, 1, w / 2);
+        cut_outer(0, 2, w / 4);
+        break;
+    case EyeCut::Angry:  // the lid falls towards the nose
+        cut_outer(w - w * 3 / 4, 0, w * 3 / 4);
+        cut_outer(w - w / 2, 1, w / 2);
+        cut_outer(w - w / 4, 2, w / 4);
+        break;
+    case EyeCut::Pupil: {
+        const int pw = 2 + (w & 1), ph = 2 + (h & 1);
+        cut((w - pw) / 2 + px, (h - ph) / 2 + py, pw, ph);
+        break;
+    }
+    case EyeCut::None: break;
+    }
+    for (int i = n; i < kEyeCuts; ++i) if (eye_cut_[eye][i]) lv_obj_add_flag(eye_cut_[eye][i], LV_OBJ_FLAG_HIDDEN);
+}
+#endif
 
 void ChipoFace::UpdateGlasses(const Layout& l, float dt) {
     const float target = (drive_mode_ || costume_ == Costume::Sunglasses) ? 1.0f : 0.0f;
@@ -2334,6 +2449,8 @@ ChipoFace::DebugInfo ChipoFace::Debug() const {
     d.px_eye_w = applied_.eye_w;
     d.px_eye_h = applied_.eye_h;
     d.px_right_eye_h = applied_.right_eye_h;
+    d.px_eye_cuts = 0;
+    for (lv_obj_t* cut : eye_cut_[0]) d.px_eye_cuts += cut && !lv_obj_has_flag(cut, LV_OBJ_FLAG_HIDDEN);
     d.gyro_available = gyro_.output().available;
     d.gyro_spinning = gyro_.output().spinning;
     d.drive_mode = drive_mode_;

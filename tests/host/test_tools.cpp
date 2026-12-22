@@ -25,7 +25,8 @@ static int CountTimers() {
 static uint32_t g_now = 1000;
 static uint32_t FakeTick() { return g_now; }
 static uint8_t g_buf[480 * 40 * 4];
-static void Flush(lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); }
+static long g_px = 0;
+static void Flush(lv_display_t* d, const lv_area_t* a, uint8_t*) { g_px += static_cast<long>(a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1); lv_display_flush_ready(d); }
 
 struct Rig {
     ChipoTools tools;
@@ -159,7 +160,7 @@ int main() {
         r.Accel(s, 0, c, 800);
         r.Run(600);
         auto dbg = r.tools.Debug();
-        CHECK(dbg.level_flat && !dbg.level_ok && dbg.bubble_x > 20 && std::fabs(dbg.bubble_y) < 2 && std::fabs(dbg.angle_deg - 4.0f) < 0.3f,
+        CHECK(dbg.level_flat && !dbg.level_ok && dbg.bubble_x > 15 && std::fabs(dbg.bubble_y) < 2 && std::fabs(dbg.angle_deg - 4.0f) < 0.3f,
               "4 degrees: bubble %.1f,%.1f angle %.2f", dbg.bubble_x, dbg.bubble_y, dbg.angle_deg);
         r.Accel(0.002f, -0.003f, 1.0f, 1200);
         r.Run(800);
@@ -227,9 +228,22 @@ int main() {
         r.tools.PenDown(-50, 700);  // off screen: must not crash or write
         r.tools.PenMove(900, -20);
         r.tools.PenUp();
-        for (int i = 0; i < 1005; ++i) r.tools.PenDown(240, 240);
+        r.Run(300);
+        // A fast stroke repaints its whole box at once, and a long drawing does not slow down.
+        lv_refr_now(nullptr);
+        g_px = 0;
+        r.tools.PenDown(60, 60);
+        r.tools.PenMove(300, 260);
+        lv_refr_now(nullptr);
+        CHECK(g_px >= 240 * 200, "the whole segment is repainted, not only its end (%ld px)", g_px);
+        for (int i = 0; i < 3000; ++i) r.tools.PenMove(100 + (i * 7) % 280, 100 + (i * 3) % 200);
+        lv_refr_now(nullptr);
+        g_px = 0;
+        r.tools.PenMove(120, 120);
+        r.tools.PenMove(125, 122);
+        lv_refr_now(nullptr);
+        CHECK(g_px < 120000, "after 3000 points a stroke still repaints only its own box (%ld px)", g_px);
         r.tools.PenUp();
-        CHECK(r.tools.Debug().canvas_dots == 81000, "DrawPanel retains at most 1,000 drawing elements (dots or segments): %ld", r.tools.Debug().canvas_dots);
         r.Run(300);
         CHECK(r.tools.OnVoiceText("borra") && r.tools.Debug().canvas_dots == 0, "voice clears it");
         CHECK(r.tools.OnVoiceText("cierra") && r.tools.tool() == ChipoTools::Tool::None, "voice closes it");

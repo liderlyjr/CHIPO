@@ -1,5 +1,6 @@
 #include "chipo_drive.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "chipo_drive_config.h"
@@ -93,6 +94,8 @@ void ChipoDrive::Say(const DrivePhrase* phrase) {
 void ChipoDrive::Activate() {
     active_ = true;
     motion_.Reset();
+    hand_have_ = false;
+    hand_lean_ = 0;
     motion_.SetSensitivity(sensitivity_);
     personality_.SetSensitivity(sensitivity_);
     personality_.Begin(Now());
@@ -178,13 +181,16 @@ void ChipoDrive::OnSample(const ImuSample& sample, uint32_t sample_ms) {
         hand_avg_[0] += (sample.x - hand_avg_[0]) * k;
         hand_avg_[1] += (sample.y - hand_avg_[1]) * k;
         hand_avg_[2] += (sample.z - hand_avg_[2]) * k;
-        const float dz = sample.z - hand_avg_[2];  // along the screen normal: push forward / pull back
-        const float dev = std::sqrt((sample.x - hand_avg_[0]) * (sample.x - hand_avg_[0]) +
-                                    (sample.y - hand_avg_[1]) * (sample.y - hand_avg_[1]) + dz * dz);
+        const float dx = sample.x - hand_avg_[0], dy = sample.y - hand_avg_[1], dz = sample.z - hand_avg_[2];
+        const float dev = std::sqrt(dx * dx + dy * dy + dz * dz);
+        // "Forward" is away from the person: into the screen when it is held upright, towards the top of the screen
+        // when it lies flat (screen up = sensor -Y, checked on the board with the level and the gravity ball).
+        const bool flat = std::fabs(hand_avg_[2]) > 0.7f;
+        const float push = flat ? -dy : dz;
         if (sample_ms - hand_bump_ms_ > 900) {
-            if (std::fabs(dz) > 0.30f && std::fabs(dz) > 0.7f * dev) {
+            if (std::fabs(push) > 0.30f && std::fabs(push) > 0.7f * dev) {
                 hand_bump_ms_ = sample_ms;
-                React(dz > 0 ? DriveEventKind::Accelerate : DriveEventKind::Brake, std::min(1.0f, std::fabs(dz) * 1.5f));
+                React(push > 0 ? DriveEventKind::Accelerate : DriveEventKind::Brake, std::min(1.0f, std::fabs(push) * 1.5f));
             } else if (dev > 0.35f || std::fabs(mag - 1.0f) > 0.4f) {
                 hand_bump_ms_ = sample_ms;
                 React(DriveEventKind::Bump, std::min(1.0f, dev * 1.5f));
@@ -192,6 +198,7 @@ void ChipoDrive::OnSample(const ImuSample& sample, uint32_t sample_ms) {
         }
         return;
     }
+    hand_have_ = false;  // next time it is picked up, start from the posture it has then
     face_->SetDriveLean(o.lean);
     // One event at a time, the most important first.
     if (o.abrupt) React(DriveEventKind::Abrupt, o.intensity);

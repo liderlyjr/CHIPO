@@ -38,6 +38,18 @@ int main() {
         std::printf("state %d: %ld px per step\n", static_cast<int>(s), g_px / 100);
         if (s == State::Idle) CHECK(g_px / 100 < 9000, "idle pixel face repaints too much: %ld", g_px / 100);
     }
+    {   // every emotion has its own shape, and the calm eyes stay plain blocks
+        f.SetState(State::Idle);
+        for (int i = 0; i < 60; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+        CHECK(f.Debug().px_eye_cuts == 0, "calm eyes are whole blocks (%d cuts)", f.Debug().px_eye_cuts);
+        for (const char* name : {"happy", "loving", "sad", "angry", "surprised"}) {
+            f.ShowEmotionByName(name, 3000);
+            for (int i = 0; i < 30; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+            CHECK(f.Debug().px_eye_cuts > 0, "%s changes the shape of the eyes", name);
+            for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+            CHECK(f.Debug().px_eye_cuts == 0, "%s is over: whole blocks again", name);
+        }
+    }
     {   // car mode: shades, scenery and the wheel react to curves, braking and bumps without flooding the display
         f.SetState(State::Idle);
         f.SetDriveMode(true);
