@@ -1,5 +1,7 @@
 // Pixel-art face (CHIPO_FACE_PIXEL=1): eyes only, everything snapped to a grid, and the screen barely repaints.
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include "chipo_face.h"
 static int g_failures = 0;
@@ -37,6 +39,32 @@ int main() {
         for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
         std::printf("state %d: %ld px per step\n", static_cast<int>(s), g_px / 100);
         if (s == State::Idle) CHECK(g_px / 100 < 9000, "idle pixel face repaints too much: %ld", g_px / 100);
+    }
+    {   // every emotion has its own shape, and the calm eyes stay plain blocks
+        f.SetState(State::Idle);
+        for (int i = 0; i < 60; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+        CHECK(f.Debug().px_eye_cuts == 0, "calm eyes are whole blocks (%d cuts)", f.Debug().px_eye_cuts);
+        for (const char* name : {"happy", "loving", "sad", "angry", "surprised"}) {
+            f.ShowEmotionByName(name, 3000);
+            for (int i = 0; i < 30; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+            CHECK(f.Debug().px_eye_cuts > 0, "%s changes the shape of the eyes", name);
+            for (int i = 0; i < 100; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
+            CHECK(f.Debug().px_eye_cuts == 0, "%s is over: whole blocks again", name);
+        }
+    }
+    {   // the eyes follow the finger, gliding: no jump of a whole block between two steps
+        int last = f.Debug().px_left_eye_x, first = last, biggest = 0;
+        for (int i = 0; i < 40; ++i) {
+            f.LookAt(1.0f, 0.0f);  // sent while the finger is down
+            g_now += 33; f.Step(g_now); lv_timer_handler();
+            const int x = f.Debug().px_left_eye_x;
+            biggest = std::max(biggest, std::abs(x - last));
+            last = x;
+        }
+        CHECK(last - first > 12, "the eyes look towards the finger (%d px)", last - first);
+        CHECK(biggest <= 24, "and glide there (biggest step %d px)", biggest);
+        f.StopLookAt();
+        for (int i = 0; i < 60; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
     }
     {   // car mode: shades, scenery and the wheel react to curves, braking and bumps without flooding the display
         f.SetState(State::Idle);

@@ -37,7 +37,7 @@ Mientras haya un temporizador, pomodoro, cronómetro o alarma puesta, CHIPO no d
 
 ## La pantalla
 
-Reloj retro de cuatro dígitos de siete segmentos, dibujado con rectángulos de LVGL (no necesita fuentes). Por debajo
+Reloj de cuatro dígitos hechos con bloques de 3 x 5 (como los ojos), dibujado con rectángulos lisos de LVGL. Por debajo
 de una hora muestra minutos:segundos; desde una hora, horas:minutos (el texto de abajo lo indica). Colores:
 ámbar (concentración, hora), cian (temporizador), verde (descanso, cronómetro), rojo (suena).
 
@@ -91,8 +91,7 @@ al revés o en el lado contrario, basta con cambiar el signo de `CHIPO_DESK_CLOC
 
 ## Reloj AMOLED
 
-![Reloj en neón](img/chipo_buddy_neon.png)
+![Reloj de bloques](img/chipo_buddy_pixel.png)
 
-Los dígitos de siete segmentos son tubos luminosos: núcleo claro que se funde con el color saturado, y un halo suave
-alrededor de los segmentos encendidos. Los apagados siguen tenues y sin halo, como en un display real, sobre negro
-puro (píxeles apagados). Vale igual para el temporizador, la alarma, el reloj de mesita y el reloj de mesa girado.
+Desde la 0.7.29 los dígitos son bloques lisos, sin degradado, halo ni parpadeo de neón: cada barra se pinta una sola
+vez y solo cambian las barras que varían. Bajo los números, una fila de 17 bloques muestra lo que queda.

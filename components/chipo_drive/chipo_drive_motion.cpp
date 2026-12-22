@@ -47,8 +47,17 @@ constexpr float kStartPushG = 0.10f;
 constexpr uint32_t kStartPushMs = 350;
 constexpr uint32_t kStartWindowMs = 4000;
 
+constexpr uint32_t kMovingCaptureMs = 8000;   // no standstill for this long: take gravity from the long average
+constexpr float kMovingCaptureTiltDps = 5.0f; // ...if the device itself is not being turned
+constexpr uint32_t kCurveForwardMs = 700;     // a curve has to agree this long to say where forward is
+
 float Dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 float Norm(const float a[3]) { return std::sqrt(Dot(a, a)); }
+void Cross(const float a[3], const float b[3], float out[3]) {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+}
 void Lowpass(float& state, float input, float dt_ms, float tau_ms) {
     state += (input - state) * (1.0f - std::exp(-dt_ms / tau_ms));
 }
@@ -64,9 +73,11 @@ void DriveMotion::Reset() {
     const DriveSensitivity s = sens_;
     const bool m = mirror_x_;
     const int forced = forced_sign_;
+    const int gyro_sign = gyro_sign_;  // a property of the board, not of the trip
     *this = DriveMotion(m);
     sens_ = s;
     forced_sign_ = forced;
+    gyro_sign_ = gyro_sign;
 }
 
 void DriveMotion::ComputeAxes() {
@@ -102,6 +113,73 @@ void DriveMotion::ComputeAxes() {
     for (int i = 0; i < 3; ++i) fwd0_[i] /= fn;
 }
 
+// Turning the device moves gravity in its axes: d(a)/dt = a x w for a right-handed gyroscope. Compared while it is
+// really being turned, this tells the sign without trusting a datasheet drawing.
+void DriveMotion::LearnHandedness(const float a[3], const float w[3], float dt_ms) {
+    if (gyro_sign_ != 0) return;
+    if (have_prev_ && Norm(w) > 25.0f && Norm(a) > 0.7f && Norm(a) < 1.3f) {
+        float turn[3];
+        Cross(a, w, turn);
+        float score = 0, energy = 0;
+        for (int i = 0; i < 3; ++i) {
+            const float predicted = turn[i] * kDegToRad * dt_ms * 0.001f;
+            score += predicted * (a[i] - prev_a_[i]);
+            energy += predicted * predicted;
+        }
+        hand_score_ += score;
+        hand_energy_ += energy;
+        if (hand_energy_ > 0.01f) {
+            if (std::fabs(hand_score_) > 0.4f * hand_energy_) gyro_sign_ = Sign(hand_score_);
+            hand_score_ = hand_energy_ = 0;
+        }
+    }
+    for (int i = 0; i < 3; ++i) prev_a_[i] = a[i];
+    have_prev_ = true;
+}
+
+// In a curve the car is pulled towards the inside while it turns, so its velocity points along (pull x turn): no guess
+// about the first push is needed. This corrects a trip that began in reverse, or with the wheel turned.
+void DriveMotion::ForwardFromCurve(float yaw_dps, float dt_ms) {
+    if (gyro_sign_ == 0) return;
+    float pull[3], turn[3], v[3];
+    for (int i = 0; i < 3; ++i) {
+        pull[i] = lat_f_ * lat_[i] + fwd_f_ * fwd0_[i];
+        turn[i] = g_hat_[i] * (yaw_dps >= 0 ? 1.0f : -1.0f) * static_cast<float>(gyro_sign_);
+    }
+    Cross(pull, turn, v);
+    const float n = Norm(v);
+    if (n < 0.05f) return;
+    for (int i = 0; i < 3; ++i) curve_dir_[i] += v[i] / n * dt_ms;
+    curve_dir_ms_ += static_cast<uint32_t>(dt_ms);
+    if (curve_dir_ms_ < kCurveForwardMs) return;
+    const float total = Norm(curve_dir_);
+    const bool steady = total > 0.8f * static_cast<float>(curve_dir_ms_);
+    float dir[3] = {0, 0, 0};
+    if (steady) for (int i = 0; i < 3; ++i) dir[i] = curve_dir_[i] / total;
+    for (float& c : curve_dir_) c = 0;
+    curve_dir_ms_ = 0;
+    if (!steady) return;
+    const int sign = Sign(static_cast<float>(fwd_votes_));
+    const float agree = Dot(dir, fwd0_) * static_cast<float>(sign);  // 1: as believed, -1: exactly backwards
+    if (flat_) {
+        // Braking or accelerating inside the curve bends the estimate up to about 45 degrees: only fix clear errors.
+        if (heading_known_ && agree > 0.5f) return;
+        for (int i = 0; i < 3; ++i) fwd0_[i] = dir[i];
+        heading_known_ = true;
+        ComputeAxes();
+        fwd_votes_ = 3;
+        lat_f_ = Dot(pull, lat_);
+        fwd_f_ = Dot(pull, fwd0_);
+    } else {
+        const float along = Dot(dir, fwd0_);
+        if (std::fabs(along) < 0.5f || Sign(along) == sign) return;
+        fwd_votes_ = 3 * Sign(along);
+    }
+    curve_relation_votes_ = 0;  // it was counted with the other axes
+    accelerating_ = braking_ = false;
+    accel_ms_ = brake_ms_ = 0;
+}
+
 void DriveMotion::Capture(const float a[3]) {
     for (int i = 0; i < 3; ++i) ref_[i] = a[i];
     const float an = Norm(a);
@@ -130,14 +208,16 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
     if (!(mag > 0.05f)) return out_;  // free fall / bad data: nothing to say
 
     if (!have_filters_) {
-        for (int i = 0; i < 3; ++i) a_f_[i] = a_slow_[i] = a[i];
+        for (int i = 0; i < 3; ++i) a_f_[i] = a_slow_[i] = a_long_[i] = a[i];
         have_filters_ = true;
     } else {
         for (int i = 0; i < 3; ++i) {
             Lowpass(a_f_[i], a[i], dt, 100.0f);
             Lowpass(a_slow_[i], a[i], dt, 300.0f);
+            Lowpass(a_long_[i], a[i], dt, 3000.0f);
         }
     }
+    if (s.has_gyro) LearnHandedness(a_f_, w, dt);
     const float scale = DriveThresholdScale(sens_);
     const float wmag = Norm(w);
     float dev_v[3] = {a[0] - a_slow_[0], a[1] - a_slow_[1], a[2] - a_slow_[2]};
@@ -151,7 +231,25 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
     const bool flat = slow_mag > 0.5f && std::fabs(a_slow_[2]) / slow_mag > kFlatShare;
     const bool mountable = upright || flat;
     if (!have_ref_) {
-        if (still_ms_ >= kCaptureAfterStillMs && mountable) Capture(a_slow_);
+        if (still_ms_ >= kCaptureAfterStillMs && mountable) {
+            Capture(a_slow_);
+            return out_;
+        }
+        // Switched on with the car already moving: it may not stand still for a long time. If the device itself is not
+        // being turned, the average of several seconds is gravity.
+        search_ms_ += static_cast<uint32_t>(dt);
+        const float long_mag = Norm(a_long_);
+        if (s.has_gyro && long_mag > 0.1f) {
+            const float about = Dot(w, a_long_) / long_mag;
+            const float rest = wmag * wmag - about * about;
+            Lowpass(tilt_long_, rest > 0 ? std::sqrt(rest) : 0.0f, dt, 1500.0f);
+            const float share = std::max(std::max(std::fabs(a_long_[0]), std::fabs(a_long_[1])) / long_mag / kUprightShare,
+                                         std::fabs(a_long_[2]) / long_mag / kFlatShare);
+            if (search_ms_ >= kMovingCaptureMs && tilt_long_ < kMovingCaptureTiltDps && long_mag > 0.93f && long_mag < 1.07f &&
+                share > 1.0f) {
+                Capture(a_long_);
+            }
+        }
         return out_;
     }
     float cosang = Dot(a_slow_, g_hat_) / slow_mag;
@@ -328,17 +426,30 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
 
     // ---- curves: sustained yaw about gravity + coherent lateral acceleration ---------------
     const float yaw_abs = std::fabs(yaw_f_);
-    const float lat_abs = std::fabs(lat_f_);
+    // Lying flat before "forward" is known the side axis is arbitrary: the size of the pull is what counts.
+    const bool blind = flat_ && !heading_known_;
+    const float pull_abs = std::sqrt(lat_f_ * lat_f_ + fwd_f_ * fwd_f_);
+    const float lat_abs = blind ? pull_abs : std::fabs(lat_f_);
     bool plausible = false;
     if (yaw_abs > 1.0f) {
         const float ratio = lat_abs * 9.81f / (yaw_abs * kDegToRad);  // m/s, only a consistency check
         plausible = ratio >= kMinPlausibleMps && ratio <= kMaxPlausibleMps;
     }
     const int relation = Sign(yaw_f_ * lat_f_);
-    const bool relation_ok = std::abs(curve_relation_votes_) < 2 || relation == Sign(static_cast<float>(curve_relation_votes_));
+    const bool relation_ok = blind || std::abs(curve_relation_votes_) < 2 || relation == Sign(static_cast<float>(curve_relation_votes_));
     const bool mostly_yaw = tilt_rate_f_ < 0.7f * yaw_abs + 4.0f;
     const bool curve_cond = s.has_gyro && yaw_abs >= kCurveYawDps * scale && lat_abs >= kCurveLatG * scale &&
                             plausible && relation_ok && mostly_yaw;
+    {
+        // Fast enough not to be a parking manoeuvre (those can be in reverse).
+        const float mps = pull_abs * 9.81f / (std::max(yaw_abs, 1.0f) * kDegToRad);
+        if (s.has_gyro && mostly_yaw && !quiet_long && yaw_abs >= kCurveYawDps && pull_abs >= kCurveLatG && mps > 4.0f && mps < kMaxPlausibleMps) {
+            ForwardFromCurve(yaw_f_, dt);
+        } else {
+            for (float& c : curve_dir_) c = 0;
+            curve_dir_ms_ = 0;
+        }
+    }
     if (!out_.in_curve) {
         if (curve_cond) curve_ms_ += static_cast<uint32_t>(dt);
         else curve_ms_ = 0;
@@ -347,7 +458,7 @@ const DriveOutput& DriveMotion::Update(const ImuSample& s, uint32_t now_ms) {
             out_.curve_start = true;
             out_.curve_side = push >= 0 ? 1 : -1;
             out_.intensity = std::max(out_.intensity, Clamp(lat_abs / 0.4f, 0.2f, 1.0f));
-            curve_relation_votes_ = static_cast<int>(Clamp(static_cast<float>(curve_relation_votes_ + relation), -4.0f, 4.0f));
+            if (!blind) curve_relation_votes_ = static_cast<int>(Clamp(static_cast<float>(curve_relation_votes_ + relation), -4.0f, 4.0f));
             curve_off_ms_ = 0;
         }
     } else {

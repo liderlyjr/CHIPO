@@ -109,7 +109,7 @@ replace_once(
     "Keep XiaoZhi logo and emoji layers hidden after message cleanup",
 )
 
-for component in ("chipo_face", "chipo_weather", "chipo_update", "chipo_drive", "chipo_buddy", "chipo_ha", "chipo_fun", "chipo_pet", "chipo_remind", "chipo_ambient", "chipo_scenes", "chipo_settings", "chipo_tools", "chipo_boot"):
+for component in ("chipo_face", "chipo_weather", "chipo_update", "chipo_drive", "chipo_buddy", "chipo_ha", "chipo_fun", "chipo_pet", "chipo_remind", "chipo_ambient", "chipo_scenes", "chipo_settings", "chipo_tools", "chipo_boot", "chipo_fonts"):
 
     component_src = chipo / "components" / component
     component_dst = xiaozhi / "components" / component
@@ -265,6 +265,15 @@ replace_once(
     "    if (chipo_keep_on_.load()) {\n        return false;\n    }\n"
     "    if (GetDeviceState() != kDeviceStateIdle) {\n",
     "Power save: CHIPO keeps the board on while something is pending",
+)
+
+# Once the 60 s "sleep" began, the stock timer no longer looked at whether anything was going on: a clock, a countdown or
+# the car mode started by touch was still switched off when the original countdown ran out.
+replace_once(
+    main / "boards" / "common" / "power_save_timer.cc",
+    "    if (!in_sleep_mode_ && !app.CanEnterSleepMode()) {\n",
+    "    if (!app.CanEnterSleepMode()) {\n        ExitSleepMode();  // CHIPO: something started while dimmed: wake up and count from zero\n",
+    "Power save: activity that starts while dimmed also stops the power-off",
 )
 
 adapter_src = chipo / "integration" / "xiaozhi" / "chipo_state_map.h"
@@ -560,7 +569,8 @@ replace_once(
     // through the stock UpgradeFirmware() path once CHIPO is idle.
     {
         ChipoUpdaterHooks hooks;
-        hooks.is_idle = [this]() { return GetDeviceState() == kDeviceStateIdle; };
+        // The flash ends with a restart: never in the middle of a countdown, with an alarm set, or in the car.
+        hooks.is_idle = [this]() { return GetDeviceState() == kDeviceStateIdle && !chipo_busy_.load(); };
         hooks.install = [this](const std::string& url, const std::string& tag) {
             Schedule([this, url, tag]() { UpgradeFirmware(url, tag); });
         };
@@ -595,7 +605,7 @@ replace_once(
 replace_once(
     app_h,
     "    std::unique_ptr<ChipoWeather> chipo_weather_;\n",
-    "    std::unique_ptr<ChipoWeather> chipo_weather_;\n    std::unique_ptr<ChipoDrive> chipo_drive_;\n    std::unique_ptr<ChipoBuddy> chipo_buddy_;\n    std::unique_ptr<ChipoHa> chipo_ha_;\n    std::unique_ptr<ChipoFun> chipo_fun_;\n    std::unique_ptr<ChipoPet> chipo_pet_;\n    std::unique_ptr<ChipoRemind> chipo_remind_;\n    std::unique_ptr<ChipoAmbient> chipo_ambient_;\n    std::unique_ptr<ChipoScenes> chipo_scenes_;\n    std::unique_ptr<ChipoSettings> chipo_settings_;\n    std::unique_ptr<ChipoTools> chipo_tools_;\n    int64_t chipo_drive_silence_until_us_ = 0;\n    std::atomic<bool> chipo_keep_on_{false};  // CHIPO has something going on: no dimming, no power-off\n",
+    "    std::unique_ptr<ChipoWeather> chipo_weather_;\n    std::unique_ptr<ChipoDrive> chipo_drive_;\n    std::unique_ptr<ChipoBuddy> chipo_buddy_;\n    std::unique_ptr<ChipoHa> chipo_ha_;\n    std::unique_ptr<ChipoFun> chipo_fun_;\n    std::unique_ptr<ChipoPet> chipo_pet_;\n    std::unique_ptr<ChipoRemind> chipo_remind_;\n    std::unique_ptr<ChipoAmbient> chipo_ambient_;\n    std::unique_ptr<ChipoScenes> chipo_scenes_;\n    std::unique_ptr<ChipoSettings> chipo_settings_;\n    std::unique_ptr<ChipoTools> chipo_tools_;\n    int64_t chipo_drive_silence_until_us_ = 0;\n    std::atomic<bool> chipo_keep_on_{false};  // CHIPO has something going on: no dimming, no power-off\n    std::atomic<bool> chipo_busy_{false};     // the same without counting USB power: no restart for an update\n",
     "Application drive members",
 )
 replace_once(
@@ -869,6 +879,15 @@ replace_once(
                 return true;
             };
             hooks.scene = [this](const char* which) { if (chipo_ha_) chipo_ha_->RunScene(which); };
+            hooks.load_alarm = []() {  // the alarm survives a restart
+                Settings saved("chipo", false);
+                return static_cast<int>(saved.GetInt("alarm_min", -1));
+            };
+            hooks.save_alarm = [](int minute) {
+                Settings settings("chipo", true);
+                if (minute < 0) settings.EraseKey("alarm_min");
+                else settings.SetInt("alarm_min", minute);
+            };
             if (!chipo_buddy_->Start(lv_screen_active(), std::move(hooks))) {
                 chipo_buddy_.reset();
                 ESP_LOGE(TAG, "Failed to initialize CHIPO Buddy");
@@ -981,7 +1000,7 @@ replace_once(
                 else if (!strcmp(mode, "timer")) buddy("temporizador 5 minutos");
                 else if (!strcmp(mode, "stopwatch")) buddy("cronometro");
                 else if (!strcmp(mode, "stop")) {
-                    buddy("cancela el temporizador");
+                    if (chipo_buddy_) chipo_buddy_->StopAll();
                     if (chipo_scenes_) chipo_scenes_->Hide();
                     if (chipo_ambient_) chipo_ambient_->OnVoiceText("apaga el sonido");
                     if (chipo_buddy_) chipo_buddy_->SetDeskClock(false);
@@ -1135,12 +1154,9 @@ replace_once(
                     // No reading (no battery gauge): treat it as plugged in, never power off on a guess.
                     external_power = !Board::GetInstance().GetBatteryLevel(level, charging, discharging) || charging || !discharging;
                 }
-                bool busy = external_power;
+                bool busy = false;
                 if (app->chipo_buddy_) {
-                    const auto& e = app->chipo_buddy_->engine();
-                    busy = busy || e.timer_active() || e.pomodoro_phase() != PomodoroPhase::Off || e.stopwatch_running() ||
-                           e.alarm_set() || app->chipo_buddy_->ringing() || app->chipo_buddy_->bedtime() ||
-                           app->chipo_buddy_->desk_clock() || app->chipo_buddy_->screen_shown();
+                    busy = busy || app->chipo_buddy_->pending() || app->chipo_buddy_->screen_shown();
                 }
                 if (app->chipo_remind_) busy = busy || !app->chipo_remind_->store().items().empty() || app->chipo_remind_->ringing();
                 if (app->chipo_ambient_) busy = busy || app->chipo_ambient_->playing();
@@ -1149,7 +1165,10 @@ replace_once(
                 if (app->chipo_scenes_) busy = busy || app->chipo_scenes_->screen_shown();
                 if (app->chipo_fun_) busy = busy || app->chipo_fun_->mode() != ChipoFun::Mode::Off;
                 if (app->chipo_tools_) busy = busy || app->chipo_tools_->screen_shown();
-                app->chipo_keep_on_.store(busy);
+                app->chipo_busy_.store(busy);
+                // Touching the face or the menu is activity too (XiaoZhi only counts conversations).
+                const bool touched = app->chipo_settings_ && (app->chipo_settings_->open() || app->chipo_settings_->idle_ms() < 3000);
+                app->chipo_keep_on_.store(busy || external_power || touched);
             }, 1000, this);
         }
     }

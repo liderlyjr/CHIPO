@@ -1,5 +1,7 @@
 #include "chipo_buddy.h"
 
+#include "chipo_fonts.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -48,10 +50,7 @@ bool ChipoBuddy::WallNow(BuddyWallTime* out) const {
 bool ChipoBuddy::Start(lv_obj_t* parent, Hooks hooks, const lv_font_t* font) {
     if (running_) return true;
     hooks_ = std::move(hooks);
-#if LV_FONT_MONTSERRAT_24
-    if (!font) font = &lv_font_montserrat_24;
-#endif
-    if (!font) font = lv_font_get_default();
+    if (!font) font = &chipo_font_36;
     if (!view_.Create(parent, font)) return false;
     view_.SetTouchCallback([this](bool long_press) { OnTouch(long_press); });
     timer_ = lv_timer_create(TimerCallback, kTickMs, this);
@@ -61,6 +60,9 @@ bool ChipoBuddy::Start(lv_obj_t* parent, Hooks hooks, const lv_font_t* font) {
     }
     running_ = true;
     last_engine_ms_ = Now();
+    saved_alarm_ = hooks_.load_alarm ? hooks_.load_alarm() : -1;
+    if (saved_alarm_ >= 0 && saved_alarm_ < 24 * 60) engine_.SetAlarm(saved_alarm_ / 60, saved_alarm_ % 60);
+    else saved_alarm_ = -1;
     return true;
 }
 
@@ -88,6 +90,23 @@ void ChipoBuddy::Note(const char* text) {
 void ChipoBuddy::Peek(uint32_t ms) {
     peeking_ = true;
     peek_until_ = Now() + ms;
+}
+
+// Keeps the stored alarm equal to the one that is set (flash is written only when it changes).
+void ChipoBuddy::SaveAlarm() {
+    const int now = engine_.alarm_set() ? engine_.alarm_hour() * 60 + engine_.alarm_minute() : -1;
+    if (now == saved_alarm_) return;
+    saved_alarm_ = now;
+    if (hooks_.save_alarm) hooks_.save_alarm(now);
+}
+
+void ChipoBuddy::StopAll() {
+    if (!running_) return;
+    engine_.CancelCountdowns();
+    engine_.ResetStopwatch();
+    if (ring_ != Ring::None) StopRinging(false);
+    peeking_ = false;
+    clock_on_ = false;
 }
 
 void ChipoBuddy::StartRinging(Ring kind, const char* text) {
@@ -177,6 +196,7 @@ bool ChipoBuddy::OnVoiceText(const char* text) {
     if (!running_) return false;
     const BuddyCommand cmd = ParseBuddyCommand(text);
     if (cmd.intent == BuddyIntent::None) return false;
+    clock_on_ = false;
     return Handle(cmd);
 }
 
@@ -213,8 +233,11 @@ bool ChipoBuddy::Handle(const BuddyCommand& cmd) {
         Peek(kPeekMs * 2);
         return Chime();
     case BuddyIntent::CancelTimers:
+        // "Cancel": the countdowns; with none running, the stopwatch (it used to stay on the screen for good).
+        if (!engine_.timer_active() && engine_.pomodoro_phase() == PomodoroPhase::Off) engine_.ResetStopwatch();
         engine_.CancelCountdowns();
         if (ring_ == Ring::Timer || ring_ == Ring::Pomodoro) StopRinging(false);
+        if (!engine_.stopwatch_running()) peeking_ = false;
         Note("Cancelado");
         return Chime();
     case BuddyIntent::TimeLeft: {
@@ -248,6 +271,8 @@ bool ChipoBuddy::Handle(const BuddyCommand& cmd) {
         return Chime();
     case BuddyIntent::AskTime:
         Peek(kPeekMs);  // the assistant tells the time by voice; the clock shows it
+        clock_on_ = true;
+        clock_until_ = now + kPeekMs;
         return false;
     case BuddyIntent::Dismiss:
         if (ring_ == Ring::None) return false;
@@ -313,6 +338,7 @@ void ChipoBuddy::Step(uint32_t now_ms) {
         peeking_ = false;
         if (!bedtime_ && !desk_clock_) view_.Hide();
     }
+    SaveAlarm();
     Render(now_ms);
 }
 
@@ -352,7 +378,7 @@ void ChipoBuddy::Render(uint32_t now_ms) {
     }
     if (peeking_) {
         uint32_t v = 0;
-        const BuddyShow what = engine_.Best(now_ms, &v);
+        const BuddyShow what = ShowingClock(now_ms) ? BuddyShow::Nothing : engine_.Best(now_ms, &v);
         if (what == BuddyShow::Nothing) {
             wall_digits(false);
             s.caption = "HORA";
@@ -365,7 +391,7 @@ void ChipoBuddy::Render(uint32_t now_ms) {
             if (what == BuddyShow::Pomodoro) {
                 const PomodoroPhase ph = engine_.pomodoro_phase();
                 if (ph == PomodoroPhase::Work) {
-                    std::snprintf(caption_, sizeof caption_, "CONCENTRACION %d/4", engine_.pomodoro_cycle());
+                    std::snprintf(caption_, sizeof caption_, "CONCENTRACIÓN %d/4", engine_.pomodoro_cycle());
                     s.color = kAmber;
                 } else {
                     std::snprintf(caption_, sizeof caption_, "%s", ph == PomodoroPhase::LongBreak ? "DESCANSO LARGO" : "DESCANSO");
@@ -376,10 +402,18 @@ void ChipoBuddy::Render(uint32_t now_ms) {
                 s.caption = "TEMPORIZADOR";
                 s.color = kCyan;
             } else {
-                s.caption = "CRONOMETRO";
+                s.caption = "CRONÓMETRO";
                 s.color = kGreen;
             }
-            s.footer = hours ? "horas : minutos" : "minutos : segundos";
+            uint32_t total = 0;
+            if (what == BuddyShow::Timer) total = engine_.timer_total_ms();
+            else if (what == BuddyShow::Pomodoro) {
+                const PomodoroPhase ph = engine_.pomodoro_phase();
+                total = ph == PomodoroPhase::Work ? BuddyEngine::kWorkMs
+                      : ph == PomodoroPhase::Break ? BuddyEngine::kBreakMs : BuddyEngine::kLongBreakMs;
+            }
+            if (total > 0) s.progress = static_cast<int>((static_cast<uint64_t>(v) * ChipoBuddyView::kProgressBlocks + total - 1) / total);
+            s.footer = hours ? "horas : minutos" : "";
         }
         view_.Show(s);
         return;
@@ -394,13 +428,13 @@ void ChipoBuddy::Render(uint32_t now_ms) {
     if (bedtime_) {
         wall_digits(true);
         s.color = 0xC8641A;  // deep amber
-        s.brightness = 70;   // dim: it is on the bedside table
+        s.brightness = 100;  // dim: it is on the bedside table
         s.caption = "";
         if (engine_.alarm_set()) {
-            std::snprintf(footer_, sizeof footer_, "alarma %02d:%02d", engine_.alarm_hour(), engine_.alarm_minute());
+            std::snprintf(footer_, sizeof footer_, "Alarma %02d:%02d", engine_.alarm_hour(), engine_.alarm_minute());
             s.footer = footer_;
         } else {
-            s.footer = have_wall ? "" : "sin hora (sin Wi-Fi)";
+            s.footer = have_wall ? "" : "Sin hora (falta Wi-Fi)";
         }
         view_.Show(s);
         return;

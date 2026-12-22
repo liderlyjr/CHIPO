@@ -304,6 +304,60 @@ int main() {
         CHECK(r2.motion.output().mounted, "a different upright mounting is captured too");
     }
 
+    // ---- a trip that starts in reverse, or while already moving --------------------------------------------------------
+    for (int mi = 0; mi < mount_count; ++mi) {
+        const Mount& m = kMounts[mi];
+        for (int handed : {1, -1}) {  // whichever way the gyroscope counts, it is learned while CHIPO is put in place
+            auto place = [&](Rig& r) {
+                for (int turn = 0; turn < 2; ++turn)
+                    for (int i = 0; i < 40; ++i) {
+                        const float ang = (turn == 0 ? 40.0f - i : -40.0f + i);
+                        const Vec& axis = turn == 0 ? m.left : m.fwd;
+                        Vec up = Rot(m.up, axis, ang);
+                        r.now += 20;
+                        ImuSample s; s.has_gyro = true;
+                        s.x = up.v[0]; s.y = up.v[1]; s.z = up.v[2];
+                        // The device turns one way, so gravity turns the other way in its axes (50 dps: 1 degree per sample).
+                        const float rate = (turn == 0 ? 50.0f : -50.0f) * handed;
+                        s.gx = axis.v[0] * rate; s.gy = axis.v[1] * rate; s.gz = axis.v[2] * rate;
+                        r.motion.Update(s, r.now);
+                    }
+            };
+            auto turn = [&](Rig& r, uint32_t ms, float v, float lat) { r.Hold(ms, 0, lat, handed * (lat * 9.81f / v) * 57.29578f); };
+            {
+                Rig r(m);
+                place(r);
+                r.motion.Reset();
+                r.Hold(3000);
+                r.Hold(1500, -0.2f);   // backs out of the parking space
+                r.Hold(1200, 0.2f);    // stops
+                r.Hold(3000);
+                r.Hold(2500, 0.2f);
+                turn(r, 4000, 10.0f, 0.25f);  // first real curve
+                r.Hold(4000);
+                r.Clear();
+                r.Hold(1500, -0.3f);
+                CHECK(r.brake == 1 && r.accel == 0, "after leaving in reverse a curve puts it right: brake=%d accel=%d (%d,%d)", r.brake, r.accel, mi, handed);
+                r.Hold(4000);
+                r.Clear();
+                r.Hold(1500, 0.25f);
+                CHECK(r.accel == 1 && r.brake == 0, "...and accelerating too: accel=%d brake=%d (%d,%d)", r.accel, r.brake, mi, handed);
+            }
+            {
+                Rig r(m);
+                place(r);
+                r.motion.Reset();
+                for (int i = 0; i < 700; ++i) r.Step(0.06f * std::sin(i * 0.9f), 0.05f * std::sin(i * 1.3f), 0.09f * std::sin(i * 2.1f), 0);  // rolling, never still
+                CHECK(r.motion.output().mounted, "switched on while driving: gravity is found without a stop (%d,%d)", mi, handed);
+                turn(r, 4000, 12.0f, 0.25f);
+                r.Hold(4000);
+                r.Clear();
+                r.Hold(1500, -0.3f);
+                CHECK(r.brake == 1 && r.accel == 0, "and after a curve it tells braking: brake=%d accel=%d (%d,%d)", r.brake, r.accel, mi, handed);
+            }
+        }
+    }
+
     // ---- bad input ------------------------------------------------------------------------------------------------------------
     {
         DriveMotion mo;

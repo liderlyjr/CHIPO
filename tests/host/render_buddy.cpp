@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "chipo_buddy_view.h"
+#include "chipo_fonts.h"
 
 static uint32_t FakeTick() { return 1000; }
 static std::vector<uint8_t> g_fb(480 * 480 * 2);
@@ -27,26 +28,27 @@ static void Save(const std::string& path) {
     }
     std::fclose(f);
 }
+static uint32_t g_tick = 1000;
 int main(int argc, char** argv) {
     const std::string out = argc > 1 ? argv[1] : ".";
     lv_init();
-    lv_tick_set_cb(FakeTick);
+    lv_tick_set_cb([] { return g_tick; });
     static std::vector<uint8_t> buf(480 * 480 * 2);
     lv_display_t* d = lv_display_create(480, 480);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(d, buf.data(), nullptr, buf.size(), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d, Flush);
     ChipoBuddyView v;
-    v.Create(lv_screen_active(), &lv_font_montserrat_24);
-    auto shot = [&](const char* name, BuddyScreen s) { v.Show(s); lv_refr_now(nullptr); Save(out + "/" + name + ".ppm"); };
+    v.Create(lv_screen_active(), &chipo_font_36);
+    auto shot = [&](const char* name, BuddyScreen s) { v.Show(s); for (int i = 0; i < 40; ++i) { g_tick += 30; lv_timer_handler(); } lv_refr_now(nullptr); Save(out + "/" + name + ".ppm"); };
     BuddyScreen s;
-    s.caption = "CONCENTRACION 2/4"; s.footer = "minutos : segundos"; s.color = 0xFF9A2E;
+    s.caption = "CONCENTRACIÓN 2/4"; s.progress = 12; s.color = 0xFF9A2E;
     s.digits[0] = '1'; s.digits[1] = '7'; s.digits[2] = '4'; s.digits[3] = '2';
     shot("buddy_timer", s);
     s = BuddyScreen{}; s.caption = "DESPIERTA"; s.footer = "Toca para posponer 9 min"; s.color = 0xFF4A3D;
     s.digits[0] = '0'; s.digits[1] = '7'; s.digits[2] = '3'; s.digits[3] = '0';
     shot("buddy_alarm", s);
-    s = BuddyScreen{}; s.caption = ""; s.footer = "alarma 07:30"; s.color = 0xC8641A; s.brightness = 70;
+    s = BuddyScreen{}; s.caption = ""; s.footer = "Alarma 07:30"; s.color = 0xC8641A; s.brightness = 100;
     s.digits[0] = '2'; s.digits[1] = '3'; s.digits[2] = '0'; s.digits[3] = '5';
     shot("buddy_night", s);
     v.SetRotation(1);

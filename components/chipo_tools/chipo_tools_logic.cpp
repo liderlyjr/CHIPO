@@ -158,6 +158,8 @@ float RemainingFraction(uint32_t remaining_ms, uint32_t total_ms) {
 
 // ---- Voice -------------------------------------------------------------------------------------------------------
 namespace {
+constexpr float kHorizonPxPerDeg = 5.0f;
+constexpr float kHorizonHalfLine = 2.4f;  // the white line is |d| < this many px
 using Tokens = std::vector<std::string>;
 
 Tokens Split(const std::string& s) {
@@ -232,16 +234,51 @@ inline int ClampX(float v, int w) {  // float -> column in [-1, w], safe against
 }
 }  // namespace
 
+bool HorizonSweep(float roll0, float pitch0, float roll1, float pitch1, int w, int h, HorizonSpan span[kHorizonStrips]) {
+    for (int i = 0; i < kHorizonStrips; ++i) span[i] = HorizonSpan{};
+    if (std::fabs(roll0) > 1000.0f || w <= 0 || h <= 0) return false;  // nothing drawn yet: whole screen
+    const float kRad = 0.0174532925f;
+    const float s0 = std::sin(roll0 * kRad), c0 = std::cos(roll0 * kRad), s1 = std::sin(roll1 * kRad), c1 = std::cos(roll1 * kRad);
+    const float p0 = pitch0 * kHorizonPxPerDeg, p1 = pitch1 * kHorizonPxPerDeg;
+    // d(dx, dy) = -dx * sin + dy * cos + pitch. Near level solve for dy in columns, near upright for dx in rows.
+    // Both frames must be on the same side, or sky and earth swap everywhere.
+    constexpr float kMin = 0.6f;
+    const bool level = std::fabs(c0) > kMin && std::fabs(c1) > kMin && c0 * c1 > 0.0f;
+    const bool steep = std::fabs(s0) > kMin && std::fabs(s1) > kMin && s0 * s1 > 0.0f;
+    if (!level && !steep) return false;
+    const int along = level ? w : h, across = level ? h : w;
+    const float ac = static_cast<float>(along / 2), xc = static_cast<float>(across / 2);
+    for (int i = 0; i < kHorizonStrips; ++i) {
+        const float a0 = static_cast<float>(i * along / kHorizonStrips) - ac - 1.0f;
+        const float a1 = static_cast<float>((i + 1) * along / kHorizonStrips) - ac + 1.0f;
+        float lo = 1e9f, hi = -1e9f;
+        for (float a : {a0, a1}) {
+            const float v0 = level ? (a * s0 - p0) / c0 : (a * c0 + p0) / s0;
+            const float v1 = level ? (a * s1 - p1) / c1 : (a * c1 + p1) / s1;
+            lo = std::min({lo, v0, v1});
+            hi = std::max({hi, v0, v1});
+        }
+        const float pad = kHorizonHalfLine / kMin + 2.0f;
+        span[i].from = static_cast<int>(std::floor(std::clamp(lo + xc - pad, 0.0f, static_cast<float>(across))));
+        span[i].to = static_cast<int>(std::ceil(std::clamp(hi + xc + pad, -1.0f, static_cast<float>(across - 1))));
+        span[i].valid = true;
+    }
+    return level;
+}
+
 void HorizonRender(uint16_t* px, int w, int h, float roll_deg, float pitch_deg,
-                   uint16_t sky, uint16_t earth, uint16_t white, uint16_t mark) {
+                   uint16_t sky, uint16_t earth, uint16_t white, uint16_t mark, int row_from, int row_to) {
     if (!px || w <= 0 || h <= 0) return;
+    if (row_to < 0) row_to = h - 1;
+    row_from = std::max(row_from, 0);
+    row_to = std::min(row_to, h - 1);
     const float rad = roll_deg * 0.0174532925f;
     const float sn = std::sin(rad), cs = std::cos(rad);
-    const float pitch_px = pitch_deg * 5.0f;
+    const float pitch_px = pitch_deg * kHorizonPxPerDeg;
     const int cx = w / 2, cy = h / 2;
-    constexpr float kHalfLine = 1.4f;  // the white line is |d| < 1.4 px
+    constexpr float kHalfLine = kHorizonHalfLine;
     const bool flat_row = std::fabs(sn) < 1e-4f;
-    for (int y = 0; y < h; ++y) {
+    for (int y = row_from; y <= row_to; ++y) {
         uint16_t* row = px + static_cast<size_t>(y) * static_cast<size_t>(w);
         const float a = static_cast<float>(y - cy) * cs + pitch_px;  // d = -dx * sn + a
         if (flat_row) {

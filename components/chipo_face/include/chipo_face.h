@@ -121,6 +121,8 @@ public:
         int dance_hops;          // beat hops since the dance started
         float dance_level;       // 0..1 loudness the dance reacts to
         int px_eye_w, px_eye_h, px_right_eye_h;  // eye size as laid out on the screen, in real pixels
+        int px_left_eye_x;
+        int px_eye_cuts;       // pixel face: black blocks carved out of the left eye
     };
 
     ChipoFace();
@@ -245,6 +247,13 @@ private:
     float BlinkAmount(uint32_t now_ms);
     void ApplyLayout(const Layout& layout);
     void UpdateDots(uint32_t now_ms, bool visible);
+
+    // Pixel face: shapes carved out of the block eyes.
+    enum class EyeCut : uint8_t { None, Arch, Heart, Sad, Angry, Pupil };
+    static constexpr int kEyeCuts = 11;
+    void CutEye(int eye, EyeCut kind, int w, int h, int cell, int px, int py);
+    lv_obj_t* eye_cut_[2][kEyeCuts] = {};
+    uint32_t cut_key_[2] = {0, 0};  // the shape applied to each eye (0: nothing yet)
 
     bool pixel_bob_ = false;            // pixel face: eyes hop with the voice
     uint32_t pixel_bob_next_ms_ = 0;

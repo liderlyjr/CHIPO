@@ -4,7 +4,9 @@
 
 namespace {
 
-constexpr int kDigitW = 62, kDigitH = 124, kThick = 11, kGap = 12, kColonW = 26;  // portrait sizes
+// The digits are 3 x 5 blocks, like the block eyes: "00:00" is 17 blocks wide (3+1+3+1+1+1+3+1+3).
+constexpr int kCell = 26, kCellTurned = 27, kClockCells = 17;
+constexpr int kRadius = 5;
 // Segments: 0 top, 1 top-right, 2 bottom-right, 3 bottom, 4 bottom-left, 5 top-left, 6 middle.
 constexpr uint8_t kMask[10] = {0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
                                0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111};
@@ -22,17 +24,16 @@ lv_obj_t* Rect(lv_obj_t* parent, int x, int y, int w, int h, int radius) {
     return o;
 }
 
-// AMOLED look of one bar: a glowing tube (pale hot core on top fading to the saturated colour) with a soft halo
-// when lit; unlit bars stay faintly visible, like the dark bars of a real display, with no halo.
+lv_color_t Dimmed(uint32_t rgb, int brightness) {
+    return lv_color_mix(lv_color_hex(rgb), lv_color_black(), static_cast<uint8_t>(brightness));
+}
+
+// One solid block bar. Always opaque: neighbouring bars share the corner blocks, and a flat fill is the cheapest thing
+// the renderer can draw (the old glowing tubes needed a gradient and a software shadow for every bar).
 void StyleLit(lv_obj_t* o, uint32_t rgb, int brightness, bool lit) {
-    const lv_color_t color = lv_color_hex(rgb);
-    lv_obj_set_style_bg_color(o, lit ? lv_color_mix(lv_color_white(), color, 70) : color, 0);
-    lv_obj_set_style_bg_grad_color(o, color, 0);
-    lv_obj_set_style_bg_grad_dir(o, lit ? LV_GRAD_DIR_VER : LV_GRAD_DIR_NONE, 0);
-    lv_obj_set_style_bg_opa(o, static_cast<lv_opa_t>(lit ? brightness : brightness / 14), 0);
-    lv_obj_set_style_shadow_color(o, color, 0);
-    lv_obj_set_style_shadow_width(o, lit ? 22 : 0, 0);
-    lv_obj_set_style_shadow_opa(o, static_cast<lv_opa_t>(lit ? brightness * 3 / 5 : 0), 0);
+    if (lit) lv_obj_set_style_bg_color(o, Dimmed(rgb, brightness), 0);
+    const lv_opa_t opa = lit ? LV_OPA_COVER : LV_OPA_TRANSP;
+    if (lv_obj_get_style_bg_opa(o, LV_PART_MAIN) != opa) lv_obj_set_style_bg_opa(o, opa, 0);
 }
 
 lv_obj_t* Text(lv_obj_t* parent, const lv_font_t* font) {
@@ -69,6 +70,10 @@ bool ChipoBuddyView::Create(lv_obj_t* parent, const lv_font_t* font) {
 
     for (auto& row : seg_) for (auto& o : row) o = Rect(root_, 0, 0, 1, 1, 1);
     for (auto& o : dot_) o = Rect(root_, 0, 0, 1, 1, 1);
+    for (auto& o : prog_) {
+        o = Rect(root_, 0, 0, 1, 1, 2);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
     caption_ = Text(root_, font);
     lv_obj_set_width(caption_, w - 40);
     footer_ = Text(root_, font);
@@ -78,18 +83,15 @@ bool ChipoBuddyView::Create(lv_obj_t* parent, const lv_font_t* font) {
 }
 
 // Digits are laid out on a logical canvas: the screen itself (portrait) or the screen turned on its side
-// (landscape, bigger digits). Rectangles stay rectangles when turned by 90 degrees, so no rotated layer
+// (landscape). Rectangles stay rectangles when turned by 90 degrees, so no rotated layer
 // is needed: only the position and size of each segment change.
 void ChipoBuddyView::BuildGeometry() {
     const bool turned = rotation_ != 0;
     const int lw = turned ? screen_h_ : screen_w_, lh = turned ? screen_w_ : screen_h_;
-    const float sc = turned ? 1.3f : 1.0f;
-    const int dw = static_cast<int>(kDigitW * sc), dh = static_cast<int>(kDigitH * sc), th = static_cast<int>(kThick * sc);
-    const int gap = static_cast<int>(kGap * sc), colon_w = static_cast<int>(kColonW * sc);
-    const int total = 4 * dw + 2 * gap + colon_w + 2 * gap;
-    const int x0 = (lw - total) / 2;
-    const int y0 = turned ? (lh - dh) / 2 : lh / 2 - dh / 2 - 6;
-    const int hh = (dh - 3 * th) / 2;
+    const int c = turned ? kCellTurned : kCell;
+    const int dh = 5 * c;
+    const int x0 = (lw - kClockCells * c) / 2;
+    const int y0 = (lh - dh) / 2;
     int x = x0;
     auto put = [&](lv_obj_t* o, int lx, int ly, int w, int h, int radius) {
         int sx = lx, sy = ly, sw = w, sh = h;
@@ -103,30 +105,29 @@ void ChipoBuddyView::BuildGeometry() {
         lv_obj_set_style_radius(o, radius, 0);
     };
     for (int d = 0; d < 4; ++d) {
-        if (d == 2) x += colon_w + 2 * gap - gap;
-        put(seg_[d][0], x + th / 2, y0, dw - th, th, th / 2);
-        put(seg_[d][6], x + th / 2, y0 + th + hh, dw - th, th, th / 2);
-        put(seg_[d][3], x + th / 2, y0 + dh - th, dw - th, th, th / 2);
-        put(seg_[d][5], x, y0 + th / 2 + 2, th, hh + th - 4, th / 2);
-        put(seg_[d][1], x + dw - th, y0 + th / 2 + 2, th, hh + th - 4, th / 2);
-        put(seg_[d][4], x, y0 + th + hh + th / 2 + 2, th, hh + th - 4, th / 2);
-        put(seg_[d][2], x + dw - th, y0 + th + hh + th / 2 + 2, th, hh + th - 4, th / 2);
-        x += dw + gap;
+        put(seg_[d][0], x, y0, 3 * c, c, kRadius);
+        put(seg_[d][6], x, y0 + 2 * c, 3 * c, c, kRadius);
+        put(seg_[d][3], x, y0 + 4 * c, 3 * c, c, kRadius);
+        put(seg_[d][5], x, y0, c, 3 * c, kRadius);
+        put(seg_[d][1], x + 2 * c, y0, c, 3 * c, kRadius);
+        put(seg_[d][4], x, y0 + 2 * c, c, 3 * c, kRadius);
+        put(seg_[d][2], x + 2 * c, y0 + 2 * c, c, 3 * c, kRadius);
+        x += 4 * c;
         if (d == 1) {
-            const int cx = x - gap + (colon_w + 2 * gap - gap) / 2 - 6;
-            const int ds = static_cast<int>(12 * sc);
-            put(dot_[0], cx, y0 + dh / 3 - ds / 2, ds, ds, ds / 2);
-            put(dot_[1], cx, y0 + 2 * dh / 3 - ds / 2, ds, ds, ds / 2);
+            put(dot_[0], x, y0 + c, c, c, kRadius);
+            put(dot_[1], x, y0 + 3 * c, c, c, kRadius);
+            x += 2 * c;
         }
     }
+    for (int i = 0; i < kProgressBlocks; ++i) put(prog_[i], x0 + i * c + 2, y0 + dh + 40, c - 4, 12, 2);
     if (turned) {
         lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(footer_, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_remove_flag(caption_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(footer_, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_align(caption_, LV_ALIGN_TOP_MID, 0, y0 - 70);
-        lv_obj_align(footer_, LV_ALIGN_TOP_MID, 0, y0 + dh + 34);
+        lv_obj_align(caption_, LV_ALIGN_TOP_MID, 0, y0 - 78);
+        lv_obj_align(footer_, LV_ALIGN_TOP_MID, 0, y0 + dh + 68);
     }
 }
 
@@ -149,6 +150,8 @@ void ChipoBuddyView::Destroy() {
     root_ = caption_ = footer_ = nullptr;
     for (auto& row : seg_) for (auto& s : row) s = nullptr;
     dot_[0] = dot_[1] = nullptr;
+    for (auto& o : prog_) o = nullptr;
+    prog_shown_ = -2;
     shown_ = false;
     have_applied_ = false;
     rotation_ = 0;
@@ -172,8 +175,10 @@ void ChipoBuddyView::Show(const BuddyScreen& s) {
     for (int d = 0; d < 4; ++d) {
         if (!restyle && s.digits[d] == applied_.digits[d]) continue;
         const uint8_t mask = MaskOf(s.digits[d]);
+        const uint8_t before = MaskOf(applied_.digits[d]);
         for (int k = 0; k < 7; ++k) {
             const bool lit = ((mask >> k) & 1) != 0;
+            if (!restyle && lit == (((before >> k) & 1) != 0)) continue;  // only the bars that change are repainted
             StyleLit(seg_[d][k], s.color, s.brightness, lit);
         }
     }
@@ -184,13 +189,24 @@ void ChipoBuddyView::Show(const BuddyScreen& s) {
     }
     if (!have_applied_ || std::strcmp(s.caption, applied_.caption) != 0 || restyle) {
         lv_label_set_text(caption_, s.caption);
-        lv_obj_set_style_text_color(caption_, lv_color_hex(s.color), 0);
-        lv_obj_set_style_text_opa(caption_, static_cast<lv_opa_t>(s.brightness), 0);
+        lv_obj_set_style_text_color(caption_, Dimmed(s.color, s.brightness), 0);
     }
     if (!have_applied_ || std::strcmp(s.footer, applied_.footer) != 0 || restyle) {
         lv_label_set_text(footer_, s.footer);
-        lv_obj_set_style_text_color(footer_, lv_color_hex(0xB8B8B8), 0);
-        lv_obj_set_style_text_opa(footer_, static_cast<lv_opa_t>(s.brightness * 3 / 4), 0);
+        lv_obj_set_style_text_color(footer_, Dimmed(0xB8A8CC, s.brightness * 3 / 4 < 100 ? 100 : s.brightness * 3 / 4), 0);
+    }
+    const int prog = rotation_ != 0 ? -1 : (s.progress > kProgressBlocks ? kProgressBlocks : s.progress);
+    if (prog != prog_shown_ || restyle) {
+        for (int i = 0; i < kProgressBlocks; ++i) {
+            if (prog < 0) { lv_obj_add_flag(prog_[i], LV_OBJ_FLAG_HIDDEN); continue; }
+            const bool on = i < prog;
+            if (restyle || prog_shown_ < 0 || on != (i < prog_shown_)) {
+                lv_obj_set_style_bg_opa(prog_[i], LV_OPA_COVER, 0);
+                lv_obj_set_style_bg_color(prog_[i], Dimmed(s.color, on ? s.brightness : s.brightness / 6), 0);
+            }
+            lv_obj_remove_flag(prog_[i], LV_OBJ_FLAG_HIDDEN);
+        }
+        prog_shown_ = prog;
     }
     applied_ = s;
     // The caption / footer pointers may be temporaries: keep nothing that points outside.
@@ -211,21 +227,14 @@ void ChipoBuddyView::Hide() {
 
 namespace {
 constexpr uint32_t kFxTickMs = 30;
-constexpr int kInDigitMs = 110, kInSegMs = 22, kInPieceMs = 170;   // appear: per digit, per segment, each piece
-constexpr int kOutDigitMs = 70, kOutSegMs = 14, kOutPieceMs = 140; // disappear
+constexpr int kInDigitMs = 70, kInSegMs = 18;    // appear: per digit, per bar (each bar pops in whole)
+constexpr int kOutDigitMs = 45, kOutSegMs = 12;  // disappear
 constexpr int kSegRank[7] = {0, 1, 3, 6, 4, 2, 5};  // a, b, c, d, e, f, g: top first, then round the digit
-// A neon tube striking: quick rise, a dip (flicker), then full.
-int StrikeOpa(int t) {
-    if (t <= 0) return 0;
-    if (t < 45) return 255 * t / 45;
-    if (t < 80) return 90;
-    if (t < kInPieceMs) return 90 + 165 * (t - 80) / (kInPieceMs - 80);
-    return 255;
-}
 }  // namespace
 
 void ChipoBuddyView::SetPieceOpa(lv_obj_t* o, int opa) {
-    if (o) lv_obj_set_style_opa(o, static_cast<lv_opa_t>(opa < 0 ? 0 : (opa > 255 ? 255 : opa)), LV_PART_MAIN);
+    // Setting a style repaints the object even when nothing changes: skip what is already right.
+    if (o && lv_obj_get_style_opa(o, LV_PART_MAIN) != static_cast<lv_opa_t>(opa)) lv_obj_set_style_opa(o, static_cast<lv_opa_t>(opa), LV_PART_MAIN);
 }
 
 void ChipoBuddyView::StartFx(Fx fx) {
@@ -235,6 +244,7 @@ void ChipoBuddyView::StartFx(Fx fx) {
         if (fx_timer_) { lv_timer_delete(fx_timer_); fx_timer_ = nullptr; }
         for (auto& row : seg_) for (auto* o : row) SetPieceOpa(o, 255);
         for (auto* o : dot_) SetPieceOpa(o, 255);
+        for (auto* o : prog_) SetPieceOpa(o, 255);
         SetPieceOpa(caption_, 255);
         SetPieceOpa(footer_, 255);
         return;
@@ -257,33 +267,34 @@ void ChipoBuddyView::StepFx() {
     if (!root_ || fx_ == Fx::None) return;
     const int t = static_cast<int>(lv_tick_get() - fx_t0_);
     int last = 0;
+    // Block by block, whole blocks only: nothing fades, so every bar is painted once and the effect stays smooth.
     if (fx_ == Fx::In) {
         for (int d = 0; d < 4; ++d)
             for (int k = 0; k < 7; ++k) {
                 const int delay = d * kInDigitMs + kSegRank[k] * kInSegMs;
-                SetPieceOpa(seg_[d][k], StrikeOpa(t - delay));
-                last = delay + kInPieceMs > last ? delay + kInPieceMs : last;
+                SetPieceOpa(seg_[d][k], t >= delay ? 255 : 0);
+                last = delay > last ? delay : last;
             }
-        for (auto* o : dot_) SetPieceOpa(o, StrikeOpa(t - (2 * kInDigitMs - 40)));
-        SetPieceOpa(caption_, 255 * (t > 300 ? 300 : t) / 300);
-        SetPieceOpa(footer_, 255 * (t < 200 ? 0 : (t > 500 ? 300 : t - 200)) / 300);
-        if (t >= last && t >= 500) StartFx(Fx::None);
+        for (auto* o : dot_) SetPieceOpa(o, t >= 2 * kInDigitMs ? 255 : 0);
+        for (int i = 0; i < kProgressBlocks; ++i) SetPieceOpa(prog_[i], t >= 100 + i * 16 ? 255 : 0);
+        SetPieceOpa(caption_, t >= 60 ? 255 : 0);
+        SetPieceOpa(footer_, t >= 300 ? 255 : 0);
+        if (t >= last && t >= 400) StartFx(Fx::None);
         return;
     }
-    // Out: right-most digit first, each segment fading in reverse order; the colon goes last.
+    // Out: right-most digit first, each digit in reverse order; the colon goes last.
     for (int d = 0; d < 4; ++d)
         for (int k = 0; k < 7; ++k) {
             const int delay = (3 - d) * kOutDigitMs + (6 - kSegRank[k]) * kOutSegMs;
-            const int u = t - delay;
-            SetPieceOpa(seg_[d][k], u <= 0 ? 255 : 255 - 255 * (u > kOutPieceMs ? kOutPieceMs : u) / kOutPieceMs);
-            last = delay + kOutPieceMs > last ? delay + kOutPieceMs : last;
+            SetPieceOpa(seg_[d][k], t >= delay ? 0 : 255);
+            last = delay > last ? delay : last;
         }
-    const int colon_delay = 4 * kOutDigitMs;
-    const int uc = t - colon_delay;
-    for (auto* o : dot_) SetPieceOpa(o, uc <= 0 ? 255 : 255 - 255 * (uc > kOutPieceMs ? kOutPieceMs : uc) / kOutPieceMs);
-    SetPieceOpa(caption_, 255 - 255 * (t > 200 ? 200 : t) / 200);
-    SetPieceOpa(footer_, 255 - 255 * (t > 200 ? 200 : t) / 200);
-    if (t >= last && t >= colon_delay + kOutPieceMs) {
+    const int colon_delay = 4 * kOutDigitMs + 60;
+    for (auto* o : dot_) SetPieceOpa(o, t >= colon_delay ? 0 : 255);
+    for (auto* o : prog_) SetPieceOpa(o, 0);
+    SetPieceOpa(caption_, 0);
+    SetPieceOpa(footer_, 0);
+    if (t >= last && t >= colon_delay + 40) {
         lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
         StartFx(Fx::None);  // back to full opacity for the next time it shows
         if (pending_rotation_ >= 0) { rotation_ = pending_rotation_; BuildGeometry(); }

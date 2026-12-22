@@ -75,7 +75,14 @@ HorizonReading HorizonFromAccel(float ax_g, float ay_g, float az_g, float zero_r
 // Draws the artificial horizon into a w x h RGB565 buffer: sky above, earth below, white line, yellow centre mark.
 // Row by row with spans (no per-pixel maths), so a full 480 x 480 frame costs a few ms instead of ~100 ms.
 void HorizonRender(uint16_t* px, int w, int h, float roll_deg, float pitch_deg,
-                   uint16_t sky, uint16_t earth, uint16_t white, uint16_t mark);
+                   uint16_t sky, uint16_t earth, uint16_t white, uint16_t mark, int row_from = 0, int row_to = -1);
+
+// What has to be repainted when the horizon goes from one pose to the next, in kHorizonStrips strips. Returns true when
+// they are columns (span = rows), false when they are rows (span = columns) or, if span[0] is not valid, when the whole
+// screen has to be repainted.
+constexpr int kHorizonStrips = 12;
+struct HorizonSpan { int from = 0, to = -1; bool valid = false; };
+bool HorizonSweep(float roll0, float pitch0, float roll1, float pitch1, int w, int h, HorizonSpan span[kHorizonStrips]);
 
 // ---- Text helpers ------------------------------------------------------------------------------------------------
 // Replaces accented letters by plain ones (for fonts that lack them): "Sí, sin duda" -> "Si, sin duda".

@@ -186,7 +186,7 @@ int main() {
                 const float dx = static_cast<float>(x - W / 2), dy = static_cast<float>(y - H / 2);
                 const float d = -dx * sn + dy * cs + pp;
                 uint16_t c = d >= 0.0f ? earth : sky;
-                if (std::fabs(d) < 1.4f) c = white;
+                if (std::fabs(d) < 2.4f) c = white;
                 const int rx = std::abs(x - W / 2), ry = std::abs(y - H / 2);
                 if ((ry <= 2 && rx >= 30 && rx <= 88) || (rx <= 2 && ry <= 14)) c = mark;
                 ref[y * W + x] = c;
@@ -197,6 +197,31 @@ int main() {
             CHECK(diff < 700, "horizon roll %.1f pitch %.1f: %d pixels differ", roll, pitch, diff);
         }
         std::printf("   horizon renderer: worst difference %d of %d pixels (edge rounding only)\n", worst, W * H);
+        // Repainting only the swept strips must leave exactly the picture of a full repaint.
+        long sent = 0, frames = 0;
+        for (int start = 0; start < 360; start += 15) {
+            float r0 = static_cast<float>(start) - 180.0f, p0 = 4.0f;
+            std::vector<uint16_t> screen(W * H), buffer(W * H), full(W * H);
+            HorizonRender(buffer.data(), W, H, r0, p0, sky, earth, white, mark);
+            screen = buffer;
+            for (int step = 0; step < 6; ++step) {
+                const float r1 = r0 + 1.3f, p1 = p0 - 0.7f;
+                HorizonSpan span[kHorizonStrips];
+                const bool columns = HorizonSweep(r0, p0, r1, p1, W, H, span);
+                int row0 = 0, row1 = H - 1;
+                if (columns) { row0 = H; row1 = -1; for (const auto& s : span) { row0 = std::min(row0, s.from); row1 = std::max(row1, s.to); } }
+                HorizonRender(buffer.data(), W, H, r1, p1, sky, earth, white, mark, row0, row1);
+                HorizonRender(full.data(), W, H, r1, p1, sky, earth, white, mark);
+                CHECK(buffer == full, "roll %.1f: the rows left alone were not up to date", r1);
+                if (!span[0].valid) { screen = buffer; sent += W * H; }
+                else for (int i = 0; i < kHorizonStrips; ++i) for (int a = i * W / kHorizonStrips; a < (i + 1) * W / kHorizonStrips; ++a)
+                    for (int b = span[i].from; b <= span[i].to; ++b) { const int k = columns ? b * W + a : a * W + b; screen[k] = buffer[k]; ++sent; }
+                CHECK(screen == full, "roll %.1f: a changed pixel was not sent", r1);
+                ++frames; r0 = r1; p0 = p1;
+            }
+        }
+        std::printf("   horizon: %ld px sent per frame instead of %d\n", sent / frames, W * H);
+        CHECK(sent / frames < W * H / 3, "partial repaint saves little: %ld", sent / frames);
         HorizonRender(nullptr, W, H, 0, 0, sky, earth, white, mark);  // must not crash
         std::vector<uint16_t> tiny(7 * 5);
         HorizonRender(tiny.data(), 7, 5, 33.0f, 1.0f, sky, earth, white, mark);  // odd width, tiny buffer

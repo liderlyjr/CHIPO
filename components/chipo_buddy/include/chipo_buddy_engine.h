@@ -45,6 +45,7 @@ public:
     void StartTimer(uint32_t seconds, uint32_t now_ms);
     bool timer_active() const { return timer_on_; }
     uint32_t TimerRemainingMs(uint32_t now_ms) const;
+    uint32_t timer_total_ms() const { return timer_total_; }
 
     void StartPomodoro(uint32_t now_ms);
     void StopPomodoro() { pomo_ = PomodoroPhase::Off; }
@@ -56,6 +57,7 @@ public:
     void StopStopwatch(uint32_t now_ms);  // keeps the elapsed time readable
     bool stopwatch_running() const { return sw_on_; }
     uint32_t StopwatchMs(uint32_t now_ms) const;
+    void ResetStopwatch() { sw_on_ = false; sw_elapsed_ = 0; }
 
     void CancelCountdowns();  // timer + pomodoro (not the stopwatch, not the alarm)
 
@@ -73,7 +75,7 @@ public:
 
 private:
     bool timer_on_ = false;
-    uint32_t timer_end_ = 0;
+    uint32_t timer_end_ = 0, timer_total_ = 0;
 
     PomodoroPhase pomo_ = PomodoroPhase::Off;
     uint32_t pomo_end_ = 0;

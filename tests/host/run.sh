@@ -71,7 +71,7 @@ sed -e 's/^#if 0 \/\* *Set this to "1" to enable content *\*\//#if 1 \/* enabled
     -e 's/^#define LV_FONT_MONTSERRAT_32 0/#define LV_FONT_MONTSERRAT_32 1/' \
     "$LVGL_DIR/lv_conf_template.h" > "$OUT/stub/lv_conf.h"
 grep -q '^#if 1 /\* enabled' "$OUT/stub/lv_conf.h" || { echo "could not enable lv_conf template"; exit 1; }
-LVFLAGS="-DLV_CONF_INCLUDE_SIMPLE -I$OUT/stub -I$LVGL_DIR"
+LVFLAGS="-DLV_CONF_INCLUDE_SIMPLE -I$OUT/stub -I$LVGL_DIR -Icomponents/chipo_fonts/include"
 # Software renderer core only: no GPU/OS back-ends, no SIMD variants, no optional libs.
 find "$LVGL_DIR/src" -name '*.c' \
     | grep -v -E "/(drivers|others|demos|examples)/" \
@@ -82,6 +82,7 @@ find "$LVGL_DIR/src/libs/bin_decoder" "$LVGL_DIR/src/draw/convert" -name '*.c' 2
     | grep -v -E "helium|neon" >> "$OUT/sources.txt" || true
 sort -u "$OUT/sources.txt" -o "$OUT/sources.txt"
 JOBS="$(nproc 2>/dev/null || echo 2)"
+for f in components/chipo_fonts/*.c; do gcc -w -O1 $LVFLAGS -c "$f" -o "$OUT/obj/$(basename "$f" .c).o"; done
 xargs -a "$OUT/sources.txt" -P "$JOBS" -I{} sh -c 'gcc -w -O1 '"$SAN"' '"$LVFLAGS"' -c "$1" -o "'"$OUT"'/obj/$(echo "$1" | md5sum | cut -c1-12).o"' _ {}
 g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_FACE_PIXEL=0 $LVFLAGS -Itests/host/stub $INC -w \
     tests/host/test_face.cpp components/chipo_face/chipo_face.cpp components/chipo_face/chipo_fx.cpp components/chipo_face/chipo_fx_logic.cpp components/chipo_face/chipo_audio_level.cpp components/chipo_face/chipo_tilt.cpp \

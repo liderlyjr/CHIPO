@@ -2,7 +2,8 @@
 
 void BuddyEngine::StartTimer(uint32_t seconds, uint32_t now_ms) {
     timer_on_ = seconds > 0;
-    timer_end_ = now_ms + seconds * 1000u;
+    timer_total_ = seconds * 1000u;
+    timer_end_ = now_ms + timer_total_;
 }
 
 uint32_t BuddyEngine::TimerRemainingMs(uint32_t now_ms) const {
