@@ -98,6 +98,7 @@
 **Fluidez** (medido en PC, tiras de 480x20 como la placa; no son tiempos de la placa)
 - Horizonte: de 3,9 a 0,36 millones de px/s. Aparición del reloj: de 3,1 a 0,44 millones de px/s y unas 20 veces menos CPU. Nivel: de 0,49 a 0,28.
 - Los ojos se deslizan de 2 en 2 px a 30 pasos/s en vez de saltar de 14 en 14.
+- Los ojos vuelven a mirar alrededor y a seguir el dedo: en la cara pixel eso lo hacían las pupilas, que no se ven. Ahora se desliza el ojo entero.
 - Textos, colores y opacidades solo se tocan si cambian. Pizarra: un trazo rápido se repinta entero (antes podía dejar huecos) y no se ralentiza tras 1.000 puntos.
 
 **Fallos corregidos**

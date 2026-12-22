@@ -1434,6 +1434,11 @@ void ChipoFace::Step(uint32_t now_ms) {
         // a whole cell (a smooth float animation would repaint it on every step).
         const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
         auto snap = [cell](int v) { return static_cast<int16_t>(((v + (v >= 0 ? cell / 2 : -cell / 2)) / cell) * cell); };
+        // There are no pupils to look with: the whole eye glances to where the pupil would be.
+        const float gaze_x = static_cast<float>(layout.left_pupil_x + layout.pupil_w / 2 - layout.left_eye_x - layout.eye_w / 2);
+        const float gaze_y = static_cast<float>(layout.pupil_y + layout.pupil_h / 2 - layout.eye_y - layout.eye_h / 2);
+        const bool gazing = layout.pupils_visible && !drive_mode_ &&
+                            emotion != Emotion::Whee && emotion != Emotion::No;  // those two move a carved pupil
         {   // Bigger eyes to use more of the screen: grow outwards (gap kept) and around the vertical centre.
             constexpr float kPixelEyeScale = 1.0f;
             constexpr float kPixelEyeMaxW = 80.0f;  // design units: both eyes + gap must stay inside the panel
@@ -1484,8 +1489,8 @@ void ChipoFace::Step(uint32_t now_ms) {
             pixel_bob_ = shown == State::Speaking && layout.mouth_h > Round16(10.0f * fs_);
         }
         const bool talk_bob = pixel_bob_ && shown == State::Speaking;
-        const float drift_x = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dx);
-        const float drift_y = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dy);
+        const float drift_x = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dx) + (gazing ? Clamp(gaze_x, -14.0f * fs_, 14.0f * fs_) : 0.0f);
+        const float drift_y = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dy) + (gazing ? Clamp(gaze_y, -9.0f * fs_, 9.0f * fs_) : 0.0f);
         // The eyes move, never the face object: it is as big as the screen, so moving it repaints all of it.
         layout.face_dx = 0;
         layout.face_dy = 0;
@@ -2449,6 +2454,7 @@ ChipoFace::DebugInfo ChipoFace::Debug() const {
     d.px_eye_w = applied_.eye_w;
     d.px_eye_h = applied_.eye_h;
     d.px_right_eye_h = applied_.right_eye_h;
+    d.px_left_eye_x = applied_.left_eye_x;
     d.px_eye_cuts = 0;
     for (lv_obj_t* cut : eye_cut_[0]) d.px_eye_cuts += cut && !lv_obj_has_flag(cut, LV_OBJ_FLAG_HIDDEN);
     d.gyro_available = gyro_.output().available;

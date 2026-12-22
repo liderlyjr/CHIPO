@@ -121,6 +121,7 @@ public:
         int dance_hops;          // beat hops since the dance started
         float dance_level;       // 0..1 loudness the dance reacts to
         int px_eye_w, px_eye_h, px_right_eye_h;  // eye size as laid out on the screen, in real pixels
+        int px_left_eye_x;
         int px_eye_cuts;       // pixel face: black blocks carved out of the left eye
     };
 
