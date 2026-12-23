@@ -66,6 +66,44 @@ int main() {
         f.StopLookAt();
         for (int i = 0; i < 60; ++i) { g_now += 40; f.Step(g_now); lv_timer_handler(); }
     }
+    {   // tipped over and stood up again: it comes back dizzy, then cross, then calm
+        static float roll = 0;
+        f.SetTiltSource([](ImuSample* s) {
+            s->x = std::sin(roll * 0.0174533f); s->y = std::cos(roll * 0.0174533f); s->z = 0;
+            return true;
+        });
+        auto run = [&](uint32_t ms) { for (uint32_t t = 0; t < ms; t += 33) { g_now += 33; f.Step(g_now); lv_timer_handler(); } };
+        auto tip = [&](float to, uint32_t ms) { const float from = roll; for (uint32_t t = 0; t <= ms; t += 33) { roll = from + (to - from) * t / ms; run(33); } roll = to; };
+        run(4000);
+        CHECK(f.Debug().tilt_calibrated && f.Debug().fall_bits == 0, "standing calm");
+        tip(80, 400);
+        run(1200);
+        CHECK(f.Debug().fell && std::abs(f.Debug().px_left_eye_x) > 300, "it fell off the screen (%d)", f.Debug().px_left_eye_x);
+        tip(0, 400);
+        run(1200);
+        auto d = f.Debug();
+        CHECK(d.mood == ChipoFace::Mood::Dizzy && d.px_eye_cuts == 8 && d.fall_bits > 0, "back and dizzy: spirals (%d cuts) and stars (%d)", d.px_eye_cuts, d.fall_bits);
+        CHECK(!d.annoyed, "not cross yet");
+        run(1900);
+        d = f.Debug();
+        CHECK(d.mood == ChipoFace::Mood::Normal && d.annoyed && d.px_eye_cuts > 0 && d.fall_bits > 0, "then cross, with steam (mood %d, annoyed %d)", (int)d.mood, d.annoyed);
+        const long before = g_px;
+        run(990);
+        std::printf("   cross: %ld px per step\n", (g_px - before) / 30);
+        run(2500);
+        d = f.Debug();
+        CHECK(!d.annoyed && d.fall_bits == 0 && d.px_eye_cuts == 0, "and calm again");
+        tip(-80, 400); run(1200); tip(0, 400);
+        CHECK(f.Debug().fall_streak == 2, "the second fall in a row makes it crosser (%d)", f.Debug().fall_streak);
+        run(5500);
+        CHECK(f.Debug().annoyed, "for longer");
+        run(2500);
+        CHECK(!f.Debug().annoyed, "but not for ever");
+        roll = 50; run(200); roll = 0; run(1500);
+        CHECK(f.Debug().fall_streak <= 2 && !f.Debug().annoyed, "a short knock is not a fall");
+        f.SetTiltSource(nullptr);
+        run(500);
+    }
     {   // car mode: shades, scenery and the wheel react to curves, braking and bumps without flooding the display
         f.SetState(State::Idle);
         f.SetDriveMode(true);

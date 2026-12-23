@@ -116,13 +116,17 @@ jobs:
       - name: What takes the space (app partition)
         if: success()
         continue-on-error: true
+        timeout-minutes: 5
         working-directory: build/xiaozhi-esp32
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
-          grep -E "OPTIMIZATION|CONFIG_LV_FONT|LOG_DEFAULT_LEVEL|LOG_MAXIMUM|ASSERTION|BT_|MBEDTLS_CERT|CONFIG_LV_USE_(DEMO|EXAMPLE|THORVG|LOTTIE|GIF)|CXX_EXCEPT|RTTI" sdkconfig | grep "=y\|=[0-9]" || true
-          idf.py size-components 2>/dev/null | cut -c1-170 | head -90 || true
-          idf.py size-files 2>/dev/null | cut -c1-170 | head -70 || true
-          xtensa-esp32s3-elf-nm -S --size-sort -r -C build/xiaozhi.elf | head -90 || true
+          grep -E "OPTIMIZATION|CONFIG_LV_FONT|LOG_DEFAULT_LEVEL|LOG_MAXIMUM|ASSERTION|MBEDTLS_CERT|CONFIG_LV_USE_|CXX_EXCEPT|RTTI" sdkconfig | grep "=y\|=[0-9]" || true
+          timeout 60 xtensa-esp32s3-elf-nm -S --size-sort -r -C build/xiaozhi.elf < /dev/null > /tmp/symbols.txt || true
+          head -110 /tmp/symbols.txt | cut -c1-150
+          for kind in archives files; do
+            timeout 90 python -m esp_idf_size --$kind --format csv build/xiaozhi.map < /dev/null > /tmp/size_$kind.csv || true
+            head -75 /tmp/size_$kind.csv | cut -c1-170
+          done
 
       - name: Upload firmware files
         if: success()

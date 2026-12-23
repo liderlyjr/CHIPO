@@ -83,6 +83,13 @@ constexpr uint32_t kQuirkDurationMs = 1400;
 constexpr uint32_t kGestureEmotionMs = 1800;
 constexpr uint32_t kSpinDizzyAfterMs = 2500;  // spin at least this long and CHIPO gets dizzy
 constexpr uint32_t kSpinDizzyMs = 2800;
+// Back on its feet after falling off the screen.
+constexpr uint32_t kFallCountsAfterMs = 350;   // tipped over for less than this: only a fright
+constexpr uint32_t kReturnDizzyMs = 2600;
+constexpr uint32_t kReturnAnnoyedMs = 2600;    // plus kAnnoyedMoreMs for every fall in a row
+constexpr uint32_t kAnnoyedMoreMs = 1000;
+constexpr uint32_t kFallStreakMs = 45000;      // falls closer than this count as "again!"
+constexpr int kFallStreakMax = 3;
 
 constexpr uint32_t kGlowBlue = 0x75DFFF;
 constexpr uint32_t kGlassesFrame = 0xFFCF4A;   // gold aviator frame
@@ -250,6 +257,15 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     StylePupil(left_pupil_);
     StylePupil(right_pupil_);
 #if CHIPO_FACE_PIXEL
+    for (auto& bit : fall_bit_) {
+        bit = lv_obj_create(root_);
+        if (!bit) continue;
+        lv_obj_remove_style_all(bit);
+        lv_obj_set_style_radius(bit, 3, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(bit, LV_OPA_COVER, LV_PART_MAIN);
+        MakeInert(bit);
+        lv_obj_add_flag(bit, LV_OBJ_FLAG_HIDDEN);
+    }
     cut_key_[0] = cut_key_[1] = 0;
     // Black blocks that carve the expression out of the solid eye (arch, heart, slanted lid, small pupil). They are
     // children of the eye: they move and are clipped with it, and cost nothing while the eye is plain.
@@ -473,6 +489,8 @@ bool ChipoFace::Start(lv_obj_t* parent) {
     fall_dir_ = 0;
     mood_ = Mood::Normal;
     startle_until_ms_ = relief_until_ms_ = dizzy_until_ms_ = 0;
+    fell_since_ms_ = annoyed_from_ms_ = annoyed_until_ms_ = 0;
+    fall_streak_ = 0;
     gyro_.Reset();
     emotion_ = shown_emotion_ = Emotion::None;
     emotion_until_ms_ = 0;
@@ -562,6 +580,7 @@ void ChipoFace::RecalibrateTilt() {
     startle_until_ms_ = 0;
     relief_until_ms_ = 0;
     dizzy_until_ms_ = 0;
+    fell_since_ms_ = annoyed_from_ms_ = annoyed_until_ms_ = 0;
     ESP_LOGI(TAG, "Tilt neutral pose cleared; hold CHIPO upright and still to recalibrate");
 }
 
@@ -667,11 +686,94 @@ ChipoFace::State ChipoFace::ShownState(uint32_t now_ms) const {
     return state_;
 }
 
+// Tipped over far enough to slide off, and then stood up again: it comes back dizzy and then cross. Every fall in a row
+// makes it crosser. While it is dizzy or cross it does not fall asleep.
+void ChipoFace::UpdateFallReturn(uint32_t now_ms, bool enabled) {
+#if CHIPO_FACE_PIXEL
+    if (!enabled) {
+        fell_since_ms_ = annoyed_from_ms_ = annoyed_until_ms_ = 0;
+        return;
+    }
+    if (fell_) {
+        if (fell_since_ms_ == 0) fell_since_ms_ = now_ms | 1u;
+        if (fall_dir_ != 0) fell_side_ = fall_dir_;
+        annoyed_from_ms_ = annoyed_until_ms_ = 0;  // over it goes again
+        return;
+    }
+    if (fell_since_ms_ != 0) {
+        const uint32_t away = now_ms - fell_since_ms_;
+        fell_since_ms_ = 0;
+        if (away >= kFallCountsAfterMs) {
+            fall_streak_ = last_return_ms_ != 0 && now_ms - last_return_ms_ < kFallStreakMs ? std::min(fall_streak_ + 1, kFallStreakMax) : 1;
+            last_return_ms_ = now_ms | 1u;
+            startle_until_ms_ = 0;
+            dizzy_until_ms_ = now_ms + kReturnDizzyMs;
+            annoyed_from_ms_ = dizzy_until_ms_;
+            annoyed_until_ms_ = annoyed_from_ms_ + kReturnAnnoyedMs + kAnnoyedMoreMs * static_cast<uint32_t>(fall_streak_ - 1);
+            next_tremble_ms_ = annoyed_from_ms_;
+        }
+    }
+    if (now_ms < annoyed_until_ms_) idle_since_ms_ = now_ms;
+    // The rage shakes it, strongest at the start.
+    if (Annoyed(now_ms) && now_ms - annoyed_from_ms_ < 700u + 300u * static_cast<uint32_t>(fall_streak_) && now_ms >= next_tremble_ms_) {
+        vel_x_ += static_cast<float>(tremble_dir_) * (190.0f + 50.0f * static_cast<float>(fall_streak_));
+        tremble_dir_ = -tremble_dir_;
+        next_tremble_ms_ = now_ms + 90;
+    }
+#else
+    (void)now_ms;
+    (void)enabled;
+#endif
+}
+
+// Little blocks around the face: stars that go round its head while it is dizzy, steam from both sides while it is cross.
+void ChipoFace::UpdateFallBits(uint32_t now_ms) {
+#if CHIPO_FACE_PIXEL
+    const int cell = std::max(4, static_cast<int>(std::lround(fs_ * 6.0f)));
+    const bool stars = mood_ == Mood::Dizzy && !drive_mode_ && glasses_t_ < 0.03f;
+    const bool steam = !stars && shown_emotion_ == Emotion::Grumpy && Annoyed(now_ms);
+    auto put = [](lv_obj_t* o, int cx, int cy, int size, uint32_t rgb) {
+        const int half = size / 2;
+        lv_obj_set_size(o, size, size);
+        lv_obj_set_pos(o, (cx - half) / 2 * 2, (cy - half) / 2 * 2);
+        const lv_color_t c = lv_color_hex(rgb);
+        if (!lv_color_eq(lv_obj_get_style_bg_color(o, LV_PART_MAIN), c)) lv_obj_set_style_bg_color(o, c, LV_PART_MAIN);
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    };
+    const int cx = S(kCenterX) + Round16(face_x_), cy = S(kEyeCenterY) + Round16(face_y_);  // they travel with the face
+    for (int i = 0; i < kFallBits; ++i) {
+        lv_obj_t* o = fall_bit_[i];
+        if (!o) continue;
+        if (stars) {
+            // A ring around the head; the ones at the back are smaller and darker.
+            const float a = kTwoPi * (static_cast<float>(now_ms % 1500u) / 1500.0f + static_cast<float>(i) / kFallBits);
+            const float depth = std::sin(a);  // 1: in front
+            put(o, cx + static_cast<int>(std::lround(std::cos(a) * 90.0f * fs_)),
+                cy + static_cast<int>(std::lround(depth * 47.0f * fs_)),
+                depth > -0.2f ? cell : cell * 2 / 3, depth > -0.2f ? 0xFFE066 : 0x8A7434);
+        } else if (steam) {
+            // Three puffs per side, one after another: out, up, and smaller.
+            const int side = (i & 1) != 0 ? 1 : -1;
+            const uint32_t t = now_ms - annoyed_from_ms_ + static_cast<uint32_t>(i / 2) * 230u;
+            const float k = static_cast<float>(t % 690u) / 690.0f;
+            const int size = k < 0.55f ? cell : cell * 2 / 3;
+            put(o, cx + side * static_cast<int>(std::lround((78.0f + 16.0f * k) * fs_)),
+                cy - static_cast<int>(std::lround((14.0f + 34.0f * k) * fs_)), size, k < 0.55f ? 0xE8DDF5 : 0x82778F);
+        } else if (!lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
+            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+#else
+    (void)now_ms;
+#endif
+}
+
 ChipoFace::Emotion ChipoFace::ActiveEmotion(State shown, Mood mood, uint32_t now_ms) const {
     if (mood != Mood::Normal) return Emotion::None;
     if (shown != State::Idle && shown != State::Listening && shown != State::Speaking) {
         return Emotion::None;
     }
+    if (shown != State::Speaking && Annoyed(now_ms)) return Emotion::Grumpy;
     if (emotion_ != Emotion::None && now_ms < emotion_until_ms_) return emotion_;
     if (dance_on_) return Emotion::Dance;
     // Shortly before falling asleep CHIPO looks sleepy and yawns.
@@ -821,6 +923,11 @@ ChipoFace::Pose ChipoFace::TargetPose(State shown, Mood mood, Emotion emotion, u
     }
 
     if (emotion != Emotion::None) ApplyEmotion(p, emotion, shown, now_ms);
+    if (emotion == Emotion::Grumpy && Annoyed(now_ms)) {
+        // First it glares at the side it fell to, then straight at you.
+        const uint32_t since = now_ms - annoyed_from_ms_;
+        p.pupil_x = since > 800 && since < 1700 ? static_cast<float>(fell_side_) * 14.0f : 0.0f;
+    }
 
     // A finger on the screen: the eyes follow it (not while they spin or swing on purpose).
     if (gaze_on_ && mood == Mood::Normal && emotion != Emotion::Whee && emotion != Emotion::No &&
@@ -844,6 +951,11 @@ ChipoFace::Pose ChipoFace::TargetPose(State shown, Mood mood, Emotion emotion, u
         p.pupil_x = 9 * std::sin(kTwoPi * t / 1100.0f); p.pupil_y = 0;
         p.mouth_w = 22; p.mouth_h = 6; p.mouth_cy = 168;
         p.glow_w = 14; p.glow_opa = 40;
+#if CHIPO_FACE_PIXEL
+        p.eye_w = 66; p.eye_h = 66;                        // room for the spiral
+        p.pupil_x = 0;
+        p.glow_r = 150; p.glow_g = 236; p.glow_b = 170;    // green about the gills
+#endif
         break;
     case Mood::Relieved:
         p.eye_w = 62; p.eye_h = 56;
@@ -1114,6 +1226,7 @@ void ChipoFace::Step(uint32_t now_ms) {
     if (!fell_) fall_dir_ = 0;
     else if (fall_dir_ == 0 && std::fabs(tilt.push_x) >= kFallMinPush) fall_dir_ = tilt.push_x > 0 ? 1 : -1;
     if (fell_) idle_since_ms_ = now_ms;
+    UpdateFallReturn(now_ms, tilt.calibrated && !drive_mode_);
 
     // ---- state and mood --------------------------------------------------------------------
     if (thinking_ && now_ms - thinking_since_ms_ > CHIPO_THINKING_TIMEOUT_MS) thinking_ = false;
@@ -1133,7 +1246,7 @@ void ChipoFace::Step(uint32_t now_ms) {
         else if (fell_ || now_ms < startle_until_ms_) mood = Mood::Startled;
     }
     if (mood == Mood::Normal && (mood_ == Mood::Startled || mood_ == Mood::Dizzy) &&
-        state_ != State::Error) {
+        state_ != State::Error && !Annoyed(now_ms)) {
         relief_until_ms_ = now_ms + kReliefMs;  // "phew"
         next_blink_ms_ = now_ms;                // with a blink
     }
@@ -1467,17 +1580,20 @@ void ChipoFace::Step(uint32_t now_ms) {
             }
         } else if (mood == Mood::Startled) {
             cut = EyeCut::Pupil;
+        } else if (mood == Mood::Dizzy && !drive_mode_) {
+            cut = EyeCut::Spiral;
         }
         const int cy_l = layout.eye_y + layout.eye_h / 2, cy_r = layout.right_eye_y + layout.right_eye_h / 2;
         int fixed_h = 0;  // shapes that need their own height
         if (cut == EyeCut::Arch) fixed_h = emotion == Emotion::Laugh && ((now_ms / 160) & 1) != 0 ? 5 : 6;
         else if (cut == EyeCut::Heart) fixed_h = 9;
+        else if (cut == EyeCut::Spiral) fixed_h = 11;
         else if (layout.eye_arc != 0) fixed_h = 1;  // asleep: two closed lines
         layout.eye_arc = 0;
         if (fixed_h > 0) {
             layout.eye_h = layout.right_eye_h = static_cast<int16_t>(fixed_h * cell);
-            if (cut == EyeCut::Heart) {  // a heart is 9 x 9: centred where the eye was
-                const int w = 9 * cell;
+            if (cut == EyeCut::Heart || cut == EyeCut::Spiral) {  // square shapes: centred where the eye was
+                const int w = fixed_h * cell;
                 layout.left_eye_x = static_cast<int16_t>(layout.left_eye_x + (layout.eye_w - w) / 2);
                 layout.right_eye_x = static_cast<int16_t>(layout.right_eye_x + (layout.eye_w - w) / 2);
                 layout.eye_w = static_cast<int16_t>(w);
@@ -1490,6 +1606,10 @@ void ChipoFace::Step(uint32_t now_ms) {
         }
         const bool talk_bob = pixel_bob_ && shown == State::Speaking;
         const float drift_x = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dx) + (gazing ? Clamp(gaze_x, -14.0f * fs_, 14.0f * fs_) : 0.0f);
+        // Dizzy: each eye floats on its own, one up while the other goes down, and the whole head reels.
+        const float reel = cut == EyeCut::Spiral ? kTwoPi * static_cast<float>(now_ms % 1300u) / 1300.0f : 0.0f;
+        const float reel_x = cut == EyeCut::Spiral ? 5.0f * fs_ * std::cos(reel) : 0.0f;
+        const float reel_y = cut == EyeCut::Spiral ? 5.0f * fs_ * std::sin(reel) : 0.0f;
         const float drift_y = drive_mode_ ? 0.0f : static_cast<float>(layout.face_dy) + (gazing ? Clamp(gaze_y, -9.0f * fs_, 9.0f * fs_) : 0.0f);
         // The eyes move, never the face object: it is as big as the screen, so moving it repaints all of it.
         layout.face_dx = 0;
@@ -1502,10 +1622,10 @@ void ChipoFace::Step(uint32_t now_ms) {
         layout.eye_h = std::max<int16_t>(cell, snap(layout.eye_h));
         layout.right_eye_h = std::max<int16_t>(cell, snap(layout.right_eye_h));
         const float half = static_cast<float>(layout.eye_w - old_w) / 2.0f;
-        layout.left_eye_x = glide(static_cast<float>(layout.left_eye_x) - half + drift_x);
-        layout.right_eye_x = glide(static_cast<float>(layout.right_eye_x) - half + drift_x);
-        layout.eye_y = glide(static_cast<float>(cy_l) - static_cast<float>(layout.eye_h) / 2.0f + drift_y);
-        layout.right_eye_y = glide(static_cast<float>(cy_r) - static_cast<float>(layout.right_eye_h) / 2.0f + drift_y);
+        layout.left_eye_x = glide(static_cast<float>(layout.left_eye_x) - half + drift_x + reel_x);
+        layout.right_eye_x = glide(static_cast<float>(layout.right_eye_x) - half + drift_x + reel_x);
+        layout.eye_y = glide(static_cast<float>(cy_l) - static_cast<float>(layout.eye_h) / 2.0f + drift_y + reel_y);
+        layout.right_eye_y = glide(static_cast<float>(cy_r) - static_cast<float>(layout.right_eye_h) / 2.0f + drift_y - reel_y);
         if (talk_bob) {  // squash the eyes one cell (only a thin strip repaints, a hop would repaint both eyes)
             layout.eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.eye_h - cell));
             layout.right_eye_h = std::max<int16_t>(cell * 2, static_cast<int16_t>(layout.right_eye_h - cell));
@@ -1521,9 +1641,12 @@ void ChipoFace::Step(uint32_t now_ms) {
                 const auto& o = kOrbit[(now_ms / 80) & 7];
                 px = o[0]; py = o[1];
             }
+            if (mood == Mood::Startled && fall_dir_ != 0) px = 2 * fall_dir_;  // it sees where it is going
+            if (cut == EyeCut::Spiral) px = static_cast<int>((now_ms / 110u) & 3u);  // quarter turns
             CutEye(0, cut, layout.eye_w / cell, layout.eye_h / cell, cell, px, py);
             CutEye(1, cut, layout.eye_w / cell, layout.right_eye_h / cell, cell, px, py);
         }
+        UpdateFallBits(now_ms);
         UpdateGlasses(layout, dt);  // after the snapping: the shades sit on the same grid as the eyes
         {   // the opaque shades cover the eyes: hide them, so a blink under the glasses does not repaint the lenses
             const bool cover = glasses_t_ > 0.97f;
@@ -1560,9 +1683,9 @@ void ChipoFace::Step(uint32_t now_ms) {
 #if CHIPO_FACE_PIXEL
 // Carves one eye of w x h blocks. Only touches the objects when the shape changes.
 void ChipoFace::CutEye(int eye, EyeCut kind, int w, int h, int cell, int px, int py) {
-    if (h < 3 || (kind == EyeCut::Pupil && h < 5)) kind = EyeCut::None;  // blinking: a plain line
+    if (h < 3 || (kind == EyeCut::Pupil && h < 5) || (kind == EyeCut::Spiral && (h < 11 || w < 11))) kind = EyeCut::None;  // blinking: a plain line
     const uint32_t key = 1u + static_cast<uint32_t>(kind) + 16u * static_cast<uint32_t>(w) + 1024u * static_cast<uint32_t>(h) +
-                         (kind == EyeCut::Pupil ? (static_cast<uint32_t>(px + 8) << 16) + (static_cast<uint32_t>(py + 8) << 20) : 0u);
+                         (kind == EyeCut::Pupil || kind == EyeCut::Spiral ? (static_cast<uint32_t>(px + 8) << 16) + (static_cast<uint32_t>(py + 8) << 20) : 0u);
     if (key == cut_key_[eye]) return;
     cut_key_[eye] = key;
     int n = 0;
@@ -1607,6 +1730,21 @@ void ChipoFace::CutEye(int eye, EyeCut kind, int w, int h, int cell, int px, int
     case EyeCut::Pupil: {
         const int pw = 2 + (w & 1), ph = 2 + (h & 1);
         cut((w - pw) / 2 + px, (h - ph) / 2 + py, pw, ph);
+        break;
+    }
+    case EyeCut::Spiral: {  // 11 x 11, one block of line and one of gap; `px` quarter turns, the right eye is mirrored
+        static constexpr int8_t kArm[8][4] = {{5, 5, 3, 1}, {7, 5, 1, 3}, {3, 7, 5, 1}, {3, 3, 1, 5},
+                                              {3, 3, 7, 1}, {9, 3, 1, 7}, {1, 9, 9, 1}, {1, 1, 1, 9}};
+        for (const auto& a : kArm) {
+            int x = a[0], y = a[1], cw = a[2], ch = a[3];
+            for (int turn = 0; turn < px; ++turn) {  // a quarter turn of the rectangle inside the 11 x 11 square
+                const int nx = 11 - y - ch, ny = x;
+                x = nx; y = ny;
+                std::swap(cw, ch);
+            }
+            if (eye == 1) x = 11 - x - cw;
+            cut(x, y, cw, ch);
+        }
         break;
     }
     case EyeCut::None: break;
@@ -2455,6 +2593,10 @@ ChipoFace::DebugInfo ChipoFace::Debug() const {
     d.px_eye_h = applied_.eye_h;
     d.px_right_eye_h = applied_.right_eye_h;
     d.px_left_eye_x = applied_.left_eye_x;
+    d.annoyed = shown_emotion_ == Emotion::Grumpy && Annoyed(last_step_ms_);
+    d.fall_streak = fall_streak_;
+    d.fall_bits = 0;
+    for (lv_obj_t* bit : fall_bit_) d.fall_bits += bit && !lv_obj_has_flag(bit, LV_OBJ_FLAG_HIDDEN);
     d.px_eye_cuts = 0;
     for (lv_obj_t* cut : eye_cut_[0]) d.px_eye_cuts += cut && !lv_obj_has_flag(cut, LV_OBJ_FLAG_HIDDEN);
     d.gyro_available = gyro_.output().available;
