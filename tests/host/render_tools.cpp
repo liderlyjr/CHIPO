@@ -61,6 +61,7 @@ int main(int argc, char** argv) {
     h.wall_time = [](int* hh, int* mm) { *hh = 9; *mm = 41; return true; };
     h.temperature = [](int* t) { *t = 21; return true; };
     h.pomodoro = [&](float* f, bool* w) { if (!pomodoro) return false; *f = 0.62f; *w = true; return true; };
+    h.hat_on = [] { return g_face.hat_shown(); };
     h.face_calm = [] { return g_face.GetState() == ChipoFace::State::Idle; };
     h.emotion = [](const char* e, uint32_t ms) { g_face.ShowEmotionByName(e, ms); };
     h.play_clip = [](const char*) { return true; };
@@ -72,6 +73,10 @@ int main(int argc, char** argv) {
 
     Run(2500);
     Shot("tools_info");
+    g_face.SetCostume(Costume::SantaHat);
+    Run(2500);
+    Shot("tools_info_hat");
+    g_face.SetCostume(Costume::None);
     pomodoro = true;
     Run(2500);
     Shot("tools_pomodoro");

@@ -128,3 +128,10 @@
 - El apagado sigue siendo tras 1 h de reposo con batería.
 - Hora de 12 horas con AM / PM en bloques en el reloj (derecho y tumbado), el modo noche y la alarma; en texto, en la franja de hora, la alarma y los recordatorios.
 - **Sin probar en la placa**: legibilidad y consumo de batería con la pantalla encendida más tiempo.
+
+## 0.7.32 — la hora del menú sale derecha
+- Menú > Hora: el reloj sale derecho y se queda hasta que se toca la pantalla. Antes salía girado, como si Chipo estuviera tumbado, y un toque no lo cerraba.
+- Si se tumba, la hora gira; al ponerlo de pie vuelve a salir derecha.
+- Con el gorro de Navidad puesto, la hora de la cara baja junto a la temperatura (el gorro la tapaba).
+- Temperatura: si no se puede descargar se reintenta cada minuto (antes, un solo intento a los 20 s de encender y otro a los 30 min); con dato, se renueva cada 10 min.
+- **Sin probar en la placa.**

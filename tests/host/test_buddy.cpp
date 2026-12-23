@@ -257,6 +257,31 @@ int main() {
         CHECK(!h.buddy.bedtime() && h.scenes.back() == "morning", "stopping the alarm is good morning");
     }
 
+    std::printf("== clock chosen in the menu\n");
+    {
+        Harness h;
+        h.Start();
+        h.SetWall(15, 25);
+        h.buddy.SetMenuClock(true);
+        h.Run(60000);
+        CHECK(h.buddy.Debug().shown && h.buddy.Debug().rotation == 0 && std::string(h.buddy.Debug().digits) == " 325",
+              "upright and it stays (rot %d)", h.buddy.Debug().rotation);
+        h.buddy.SetDeskClock(true, -1);
+        h.Run(500);
+        CHECK(h.buddy.Debug().rotation == 1, "laid on its side it turns");
+        h.buddy.SetDeskClock(false, -1);
+        h.Run(500);
+        CHECK(h.buddy.Debug().shown && h.buddy.Debug().rotation == 0, "stood up: still there, upright");
+        h.buddy.OnTouch(false);
+        h.Run(1000);
+        CHECK(!h.buddy.Debug().root_visible && !h.buddy.desk_clock(), "a tap closes it");
+        h.buddy.SetMenuClock(true);
+        h.Run(1000);
+        h.buddy.StopAll();
+        h.Run(1000);
+        CHECK(!h.buddy.Debug().root_visible, "stop all closes it");
+    }
+
     std::printf("== desk clock (CHIPO lying on its side)\n");
     {
         Harness h;

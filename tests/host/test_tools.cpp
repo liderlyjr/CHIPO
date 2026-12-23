@@ -31,7 +31,7 @@ static void Flush(lv_display_t* d, const lv_area_t* a, uint8_t*) { g_px += stati
 struct Rig {
     ChipoTools tools;
     std::vector<std::string> clips, notes, emotions, saved;
-    bool have_time = true, have_temp = true, calm = true, other = false, pomo = true, clips_exist = true, accents = false;
+    bool have_time = true, have_temp = true, calm = true, other = false, pomo = true, clips_exist = true, accents = false, hat = false;
     int hour = 9, minute = 41, temp = 21;
     float pomo_left = 0.6f;
     bool pomo_work = true;
@@ -43,6 +43,7 @@ struct Rig {
         h.refresh_weather = [this] { ++prefetches; };
         h.pomodoro = [this](float* f, bool* w) { if (!pomo) return false; *f = pomo_left; *w = pomo_work; return true; };
         h.face_calm = [this] { return calm; };
+        h.hat_on = [this] { return hat; };
         h.other_screen = [this] { return other; };
         h.emotion = [this](const char* e, uint32_t) { emotions.push_back(e); };
         h.play_clip = [this](const char* id) { if (!clips_exist) return false; clips.push_back(id); return true; };
@@ -97,6 +98,13 @@ int main() {
         r.minute = 5; r.hour = 23;
         r.Run(700);
         CHECK(std::strcmp(r.tools.Debug().time_text, "11:05 PM") == 0, "time follows the clock: '%s'", r.tools.Debug().time_text);
+        CHECK(!r.tools.Debug().time_low, "the time is on top");
+        r.hat = true;
+        r.Run(700);
+        CHECK(r.tools.Debug().time_low && r.tools.Debug().strip_visible, "with a hat on the time goes to the bottom");
+        r.hat = false;
+        r.Run(700);
+        CHECK(!r.tools.Debug().time_low, "hat off: back on top");
         r.calm = false;
         r.Run(1500);
         CHECK(!r.tools.Debug().strip_visible && !r.tools.Debug().temp_visible, "hidden while CHIPO is busy");
@@ -117,6 +125,13 @@ int main() {
         CHECK(r.tools.Debug().strip_visible && !r.tools.Debug().temp_visible, "time without temperature when no weather");
         r.Run(20000);
         CHECK(r.prefetches == 1, "the weather is fetched quietly once after start-up (%d)", r.prefetches);
+        r.Run(125000);
+        CHECK(r.prefetches == 3, "no temperature: it tries again every minute (%d)", r.prefetches);
+        r.have_temp = true;
+        r.Run(61000);
+        const int before = r.prefetches;
+        r.Run(300000);
+        CHECK(r.prefetches == before && r.tools.Debug().temp_visible, "with a temperature it waits 10 min (%d)", r.prefetches - before);
         CHECK(r.tools.OnVoiceText("oculta la información") && r.saved.back() == "tools_info=0", "voice hides the info and saves it");
         r.have_temp = true;
         r.Run(1500);
