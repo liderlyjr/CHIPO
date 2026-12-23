@@ -1326,7 +1326,7 @@ replace_once(
 replace_once(
     board_cc,
     "power_save_timer_ = new PowerSaveTimer(-1, 60, 300);",
-    "power_save_timer_ = new PowerSaveTimer(-1, 60, 3600);  // CHIPO: dim after 1 min, power off after 1 h idle on battery (was 5 min)",
+    "power_save_timer_ = new PowerSaveTimer(-1, -1, 3600);  // CHIPO: ChipoSettings dims after 30 min (here it was 1 min); power off after 1 h idle on battery",
     "Waveshare 2.16: idle power-off after 1 hour on battery instead of 5 minutes",
 )
 lcd_display_cc = main / "display" / "lcd_display.cc"

@@ -70,7 +70,7 @@
 
 // Idle (no voice, no touch) for this long and CHIPO falls asleep. 0 disables sleeping.
 #ifndef CHIPO_SLEEP_AFTER_MS
-#define CHIPO_SLEEP_AFTER_MS 120000
+#define CHIPO_SLEEP_AFTER_MS 1800000
 #endif
 
 // Give up on "Thinking" if the server never answers.

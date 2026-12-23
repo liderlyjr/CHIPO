@@ -219,13 +219,13 @@ int main() {
         Rig r; r.Start();
         r.Run(60000);
         CHECK(!r.s.Debug().dimmed && r.applied_brightness == 80, "awake for the first minute");
-        r.Run(40000);
-        CHECK(r.s.Debug().dimmed && r.applied_brightness == 32, "dim to 40 %% after 90 s (%d)", r.applied_brightness);
+        r.Run(1760000);
+        CHECK(r.s.Debug().dimmed && r.applied_brightness == 32, "dim to 40 %% after half an hour (%d)", r.applied_brightness);
         r.Run(210000);
-        CHECK(r.applied_brightness == 12, "darker after 5 min (%d)", r.applied_brightness);
+        CHECK(r.applied_brightness == 32, "and it stays readable (%d)", r.applied_brightness);
         r.s.NotifyActivity();
         CHECK(!r.s.Debug().dimmed && r.applied_brightness == 80, "a touch restores the user's level (%d)", r.applied_brightness);
-        r.Run(100000);
+        r.Run(1810000);
         CHECK(r.s.Debug().dimmed, "dims again");
         r.awake = true;
         r.Run(5000);
@@ -234,7 +234,7 @@ int main() {
         r.Run(60000);
         CHECK(!r.s.Debug().dimmed, "the idle clock restarted");
         CHECK(r.shifts > 0 && r.sdx >= -3 && r.sdx <= 3 && r.sdy >= -3 && r.sdy <= 3, "the face drifted (%d changes)", r.shifts);
-        r.Run(120000);
+        r.Run(1810000);
         r.s.Open();
         CHECK(r.applied_brightness == 80 || !r.s.Debug().dimmed, "opening the menu wakes the screen");
         r.Run(60000);

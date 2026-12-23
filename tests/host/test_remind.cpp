@@ -55,7 +55,7 @@ int main() {
         Rig r;
         CHECK(r.Start(), "start");
         CHECK(r.remind.OnVoiceText("Chipo, recuérdame a las 17:01 sacar al perro"), "handled with a sound");
-        CHECK(r.notes.back().find("17:01") != std::string::npos && r.notes.back().find("sacar al perro") != std::string::npos, "confirmation (%s)", r.notes.back().c_str());
+        CHECK(r.notes.back().find("5:01 PM") != std::string::npos && r.notes.back().find("sacar al perro") != std::string::npos, "confirmation (%s)", r.notes.back().c_str());
         CHECK(r.saves == 1 && r.flash == "1701,0,sacar al perro\n", "saved (%s)", r.flash.c_str());
         r.Advance(60);
         CHECK(r.remind.ringing(), "rings at 17:01");
@@ -81,7 +81,7 @@ int main() {
         b.flash = flash;
         b.Start();
         CHECK(b.remind.store().items().size() == 2, "both reminders loaded (%zu)", b.remind.store().items().size());
-        CHECK(b.remind.OnVoiceText("qué recordatorios tengo") && b.notes.back().find("17:05 tomar la medicina") != std::string::npos, "list (%s)", b.notes.back().c_str());
+        CHECK(b.remind.OnVoiceText("qué recordatorios tengo") && b.notes.back().find("5:05 PM tomar la medicina") != std::string::npos, "list (%s)", b.notes.back().c_str());
         b.Advance(5 * 60 + 5);
         CHECK(b.remind.ringing() && b.notes.back().find("Tomar la medicina") != std::string::npos, "daily one rings after the reboot (%s)", b.notes.back().c_str());
     }

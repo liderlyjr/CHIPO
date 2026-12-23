@@ -22,7 +22,7 @@ Todo está en `components/chipo_face`. Los valores ajustables están en `include
 | Hablando | la boca se abre y cierra (no sigue el audio real) | Speaking |
 | Conectando | ojos algo más pequeños, mirada vagando | arranque, Wi-Fi, activación |
 | Error | ojos achatados, boca baja | error fatal |
-| Dormido | ojos cerrados, brillo que respira despacio | 2 min en reposo sin voz ni toques (`CHIPO_SLEEP_AFTER_MS`) |
+| Dormido | ojos cerrados, brillo que respira despacio | 30 min en reposo sin voz ni toques (`CHIPO_SLEEP_AFTER_MS`) |
 
 "Pensando" se apaga solo al empezar a hablar, al dar error, o a los 25 s si el servidor no responde.
 Despierta con voz, toque, inclinación o sacudida.

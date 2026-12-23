@@ -1050,7 +1050,7 @@ void ChipoTools::UpdateStrip(uint32_t now_ms) {
         if (calm && hooks_.other_screen) calm = !hooks_.other_screen();
         strip_target_ = calm;
         if (have_time) {
-            char text[8];
+            char text[12];
             if (FormatClock(hour, minute, text, sizeof text) && std::strcmp(text, time_text_) != 0) {
                 std::strcpy(time_text_, text);
                 lv_label_set_text(time_label_, time_text_);

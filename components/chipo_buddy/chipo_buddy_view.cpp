@@ -6,6 +6,7 @@ namespace {
 
 // The digits are 3 x 5 blocks, like the block eyes: "00:00" is 17 blocks wide (3+1+3+1+1+1+3+1+3).
 constexpr int kCell = 26, kCellTurned = 27, kClockCells = 17;
+constexpr int kLetterCell = 9, kLetterGap = 26;  // AM / PM: blocks of 9 px, this far under the digits
 constexpr int kRadius = 5;
 // Segments: 0 top, 1 top-right, 2 bottom-right, 3 bottom, 4 bottom-left, 5 top-left, 6 middle.
 constexpr uint8_t kMask[10] = {0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
@@ -74,6 +75,10 @@ bool ChipoBuddyView::Create(lv_obj_t* parent, const lv_font_t* font) {
         o = Rect(root_, 0, 0, 1, 1, 2);
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
     }
+    for (auto& o : ampm_) {
+        o = Rect(root_, 0, 0, 1, 1, 2);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
     caption_ = Text(root_, font);
     lv_obj_set_width(caption_, w - 40);
     footer_ = Text(root_, font);
@@ -92,7 +97,7 @@ void ChipoBuddyView::BuildGeometry() {
     const int dh = 5 * c;
     const int x0 = (lw - kClockCells * c) / 2;
     const int y0 = (lh - dh) / 2;
-    int x = x0;
+    int x = x0 - shift_ * c;
     auto put = [&](lv_obj_t* o, int lx, int ly, int w, int h, int radius) {
         int sx = lx, sy = ly, sw = w, sh = h;
         if (rotation_ == 1) {  // turned clockwise: the screen's right edge is now up
@@ -120,6 +125,19 @@ void ChipoBuddyView::BuildGeometry() {
         }
     }
     for (int i = 0; i < kProgressBlocks; ++i) put(prog_[i], x0 + i * c + 2, y0 + dh + 40, c - 4, 12, 2);
+    // "AM" / "PM": 3 + 1 + 5 small blocks, flush with the right edge of the last digit.
+    {
+        const int l = kLetterCell, ax = x - c - 9 * l, ay = y0 + dh + kLetterGap, mx = ax + 4 * l;
+        put(ampm_[0], ax, ay, l, 5 * l, 2);
+        put(ampm_[1], ax, ay, 3 * l, l, 2);
+        put(ampm_[2], ax, ay + 2 * l, 3 * l, l, 2);
+        put(ampm_[3], ax + 2 * l, ay, l, (meridiem_ == 1 ? 3 : 5) * l, 2);  // P closes in the middle, A reaches the floor
+        put(ampm_[4], mx, ay, l, 5 * l, 2);
+        put(ampm_[5], mx + 4 * l, ay, l, 5 * l, 2);
+        put(ampm_[6], mx + l, ay + l, l, l, 0);
+        put(ampm_[7], mx + 2 * l, ay + 2 * l, l, l, 0);
+        put(ampm_[8], mx + 3 * l, ay + l, l, l, 0);
+    }
     if (turned) {
         lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(footer_, LV_OBJ_FLAG_HIDDEN);
@@ -127,7 +145,7 @@ void ChipoBuddyView::BuildGeometry() {
         lv_obj_remove_flag(caption_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(footer_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_align(caption_, LV_ALIGN_TOP_MID, 0, y0 - 78);
-        lv_obj_align(footer_, LV_ALIGN_TOP_MID, 0, y0 + dh + 68);
+        lv_obj_align(footer_, LV_ALIGN_TOP_MID, 0, y0 + dh + (meridiem_ >= 0 ? 88 : 68));
     }
 }
 
@@ -151,6 +169,9 @@ void ChipoBuddyView::Destroy() {
     for (auto& row : seg_) for (auto& s : row) s = nullptr;
     dot_[0] = dot_[1] = nullptr;
     for (auto& o : prog_) o = nullptr;
+    for (auto& o : ampm_) o = nullptr;
+    meridiem_ = -1;
+    shift_ = 0;
     prog_shown_ = -2;
     shown_ = false;
     have_applied_ = false;
@@ -171,6 +192,17 @@ void ChipoBuddyView::Show(const BuddyScreen& s) {
         }
         else StartFx(Fx::In);
     }
+    const int shift = s.meridiem < 0 ? 0 : s.digits[0] == ' ' ? 2 : 1;
+    const bool letters = s.meridiem != meridiem_;
+    if (shift != shift_ || letters) {
+        shift_ = shift;
+        meridiem_ = s.meridiem;
+        for (auto* o : ampm_) {
+            if (meridiem_ < 0) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+        }
+        BuildGeometry();
+    }
     const bool restyle = !have_applied_ || s.color != applied_.color || s.brightness != applied_.brightness;
     for (int d = 0; d < 4; ++d) {
         if (!restyle && s.digits[d] == applied_.digits[d]) continue;
@@ -186,6 +218,9 @@ void ChipoBuddyView::Show(const BuddyScreen& s) {
         for (lv_obj_t* dot : dot_) {
             StyleLit(dot, s.color, s.brightness, s.colon);
         }
+    }
+    if (meridiem_ >= 0 && (restyle || letters)) {
+        for (auto* o : ampm_) StyleLit(o, s.color, s.brightness, true);
     }
     if (!have_applied_ || std::strcmp(s.caption, applied_.caption) != 0 || restyle) {
         lv_label_set_text(caption_, s.caption);
@@ -245,6 +280,7 @@ void ChipoBuddyView::StartFx(Fx fx) {
         for (auto& row : seg_) for (auto* o : row) SetPieceOpa(o, 255);
         for (auto* o : dot_) SetPieceOpa(o, 255);
         for (auto* o : prog_) SetPieceOpa(o, 255);
+        for (auto* o : ampm_) SetPieceOpa(o, 255);
         SetPieceOpa(caption_, 255);
         SetPieceOpa(footer_, 255);
         return;
@@ -277,6 +313,7 @@ void ChipoBuddyView::StepFx() {
             }
         for (auto* o : dot_) SetPieceOpa(o, t >= 2 * kInDigitMs ? 255 : 0);
         for (int i = 0; i < kProgressBlocks; ++i) SetPieceOpa(prog_[i], t >= 100 + i * 16 ? 255 : 0);
+        for (int i = 0; i < 9; ++i) SetPieceOpa(ampm_[i], t >= (i < 4 ? 300 : 370) ? 255 : 0);  // A or P, then M
         SetPieceOpa(caption_, t >= 60 ? 255 : 0);
         SetPieceOpa(footer_, t >= 300 ? 255 : 0);
         if (t >= last && t >= 400) StartFx(Fx::None);
@@ -292,6 +329,7 @@ void ChipoBuddyView::StepFx() {
     const int colon_delay = 4 * kOutDigitMs + 60;
     for (auto* o : dot_) SetPieceOpa(o, t >= colon_delay ? 0 : 255);
     for (auto* o : prog_) SetPieceOpa(o, 0);
+    for (auto* o : ampm_) SetPieceOpa(o, 0);
     SetPieceOpa(caption_, 0);
     SetPieceOpa(footer_, 0);
     if (t >= last && t >= colon_delay + 40) {
@@ -312,6 +350,7 @@ ChipoBuddyView::DebugInfo ChipoBuddyView::Debug() const {
     d.shown = shown_;
     d.color = applied_.color;
     d.rotation = rotation_;
+    d.meridiem = have_applied_ ? applied_.meridiem : -1;
     d.brightness = have_applied_ ? applied_.brightness : 0;
     d.fx = static_cast<int>(fx_);
     d.root_visible = root_ && !lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN);

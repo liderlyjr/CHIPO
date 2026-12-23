@@ -46,14 +46,19 @@ int main(int argc, char** argv) {
     s.digits[0] = '1'; s.digits[1] = '7'; s.digits[2] = '4'; s.digits[3] = '2';
     shot("buddy_timer", s);
     s = BuddyScreen{}; s.caption = "DESPIERTA"; s.footer = "Toca para posponer 9 min"; s.color = 0xFF4A3D;
-    s.digits[0] = '0'; s.digits[1] = '7'; s.digits[2] = '3'; s.digits[3] = '0';
+    s.meridiem = 0; s.digits[0] = ' '; s.digits[1] = '7'; s.digits[2] = '3'; s.digits[3] = '0';
     shot("buddy_alarm", s);
-    s = BuddyScreen{}; s.caption = ""; s.footer = "Alarma 07:30"; s.color = 0xC8641A; s.brightness = 100;
-    s.digits[0] = '2'; s.digits[1] = '3'; s.digits[2] = '0'; s.digits[3] = '5';
+    s = BuddyScreen{}; s.caption = ""; s.footer = "Alarma 7:30 AM"; s.color = 0xC8641A; s.brightness = 100;
+    s.meridiem = 1; s.digits[0] = '1'; s.digits[1] = '1'; s.digits[2] = '0'; s.digits[3] = '5';
     shot("buddy_night", s);
     v.SetRotation(1);
     s = BuddyScreen{}; s.brightness = 230;
-    s.digits[0] = '0'; s.digits[1] = '9'; s.digits[2] = '4'; s.digits[3] = '1';
+    s.meridiem = 1; s.digits[0] = ' '; s.digits[1] = '3'; s.digits[2] = '2'; s.digits[3] = '5';
     shot("buddy_desk", s);
+    s.digits[0] = '1'; s.digits[1] = '2'; shot("buddy_desk12", s);
+    v.SetRotation(0);
+    s = BuddyScreen{}; s.caption = "HORA"; s.meridiem = 1; s.digits[0] = ' '; s.digits[1] = '3'; s.digits[2] = '2'; s.digits[3] = '5';
+    shot("buddy_hour", s);
+    s.digits[0] = '1'; s.digits[1] = '0'; s.meridiem = 0; shot("buddy_hour10", s);
     return 0;
 }
