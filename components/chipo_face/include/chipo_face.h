@@ -122,6 +122,9 @@ public:
         float dance_level;       // 0..1 loudness the dance reacts to
         int px_eye_w, px_eye_h, px_right_eye_h;  // eye size as laid out on the screen, in real pixels
         int px_left_eye_x;
+        bool annoyed;          // cross after a fall
+        int fall_streak;
+        int fall_bits;         // stars or puffs on the screen
         int px_eye_cuts;       // pixel face: black blocks carved out of the left eye
     };
 
@@ -249,7 +252,7 @@ private:
     void UpdateDots(uint32_t now_ms, bool visible);
 
     // Pixel face: shapes carved out of the block eyes.
-    enum class EyeCut : uint8_t { None, Arch, Heart, Sad, Angry, Pupil };
+    enum class EyeCut : uint8_t { None, Arch, Heart, Sad, Angry, Pupil, Spiral };
     static constexpr int kEyeCuts = 11;
     void CutEye(int eye, EyeCut kind, int w, int h, int cell, int px, int py);
     lv_obj_t* eye_cut_[2][kEyeCuts] = {};
@@ -309,6 +312,18 @@ private:
     uint32_t startle_until_ms_ = 0;
     uint32_t relief_until_ms_ = 0;
     uint32_t dizzy_until_ms_ = 0;  // dizzy after a long spin
+    // Coming back after falling off the screen: dizzy (spiral eyes, stars), then cross with whoever tipped it over.
+    void UpdateFallReturn(uint32_t now_ms, bool enabled);
+    void UpdateFallBits(uint32_t now_ms);
+    bool Annoyed(uint32_t now_ms) const { return annoyed_from_ms_ != 0 && now_ms >= annoyed_from_ms_ && now_ms < annoyed_until_ms_; }
+    static constexpr int kFallBits = 6;   // the stars, then the puffs of steam
+    lv_obj_t* fall_bit_[kFallBits] = {};
+    uint32_t fell_since_ms_ = 0;          // 0: standing
+    int fell_side_ = 0;                   // the side of the last fall
+    int fall_streak_ = 0;                 // falls in a row: the crosser it gets
+    uint32_t last_return_ms_ = 0;
+    uint32_t annoyed_from_ms_ = 0, annoyed_until_ms_ = 0, next_tremble_ms_ = 0;
+    int tremble_dir_ = 1;
     Mood mood_ = Mood::Normal;
     bool calibrated_logged_ = false;
     uint32_t next_debug_log_ms_ = 0;

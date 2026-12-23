@@ -1,0 +1,32 @@
+name: Wake word phonemes (emulator)
+# Runs esp-sr's own text-to-phoneme library in the ESP32-S3 emulator, to check the table CHIPO carries instead of it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["tests/g2p/**", ".github/workflows/g2p.yml"]
+permissions:
+  contents: read
+jobs:
+  g2p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        shell: bash
+        working-directory: tests/g2p
+        run: |
+          (apt-get update && apt-get install -y libsdl2-2.0-0 libslirp0 libpixman-1-0 libglib2.0-0) > /dev/null 2>&1 || true
+          python3 "$IDF_PATH/tools/idf_tools.py" install qemu-xtensa > /dev/null
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py set-target esp32s3 > /tmp/b.txt 2>&1 && idf.py build >> /tmp/b.txt 2>&1 || { tail -60 /tmp/b.txt; exit 1; }
+          cd build
+          python -m esptool --chip esp32s3 merge-bin --pad-to-size 8MB -o /tmp/flash.bin @flash_args
+          timeout 60 qemu-system-xtensa -nographic -machine esp32s3 -m 8M -drive file=/tmp/flash.bin,if=mtd,format=raw < /dev/null > /tmp/out.txt 2>&1 || true
+          tail -60 /tmp/out.txt
+          # The table in scripts/integrate_chipo.py (flite_g2p) must match.
+          for want in "cheepo|pmPb|" "chee po|pm Pb|" "chee poe|pm Pb|" "chipo|pmPb|" "jarvis|qnRVcS|"; do
+            grep -qF "G2P|$want" /tmp/out.txt || { echo "different phonemes: $want"; exit 1; }
+          done

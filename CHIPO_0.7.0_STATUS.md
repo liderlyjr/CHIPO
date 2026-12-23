@@ -109,3 +109,16 @@
 - Drive: si se salía marcha atrás (o con el volante girado, en plano), acelerar y frenar quedaban cambiados todo el viaje. Ahora la primera curva lo corrige. También funciona si se activa con el coche ya en marcha (unos 8 s para situarse). En la mano y plano, "adelante" es hacia la parte de arriba de la pantalla.
 
 **Sin probar en la placa ni en un coche.**
+
+## 0.7.30 — vuelve mareado y molesto tras caerse, y sitio libre en el firmware
+**Animación al caerse**
+- Al resbalar mira hacia donde cae. Al ponerlo derecho vuelve mareado (2,6 s): ojos verdes en espiral que giran, uno sube mientras el otro baja, y estrellas alrededor. Después se enfada (2,6 s): ceño, temblor de rabia, mirada de reojo hacia el lado de la caída y humo a los dos lados.
+- Si se cae otra vez antes de 45 s, el enfado dura más y tiembla más (hasta tres niveles). Un golpe de menos de 0,35 s no cuenta. No aplica en Drive.
+- Causa de que antes no se notara: tras una caída solo pasaba a "aliviado", casi igual que en reposo en la cara de bloques, y su mareo era una línea.
+
+**Espacio en la partición de la app (4032 KB)**
+- Fuera el diccionario inglés de esp-sr (libflite_g2p, unos 595 KB): solo convertía tres frases fijas en fonemas al arrancar. Los fonemas van guardados, sacados de esa misma librería en el emulador (`.github/workflows/g2p.yml`).
+- Fuera del perfil lite: 11 iconos (69 KB) y los sonidos de ambiente, juegos y murmullos que no usa (unos 125 KB). En el perfil completo siguen.
+- Quedan como posibles recortes: fuente de respaldo de XiaoZhi (254 KB) y página de configuración Wi-Fi sin comprimir (138 KB).
+- Cada compilación imprime ahora qué ocupa cada parte ("What takes the space").
+- La fuente del reconocedor y el umbral no cambian. Falta comprobar en la placa que despierta igual con "Chipo".
