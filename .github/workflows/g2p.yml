@@ -26,4 +26,7 @@ jobs:
           python -m esptool --chip esp32s3 merge-bin --pad-to-size 8MB -o /tmp/flash.bin @flash_args
           timeout 60 qemu-system-xtensa -nographic -machine esp32s3 -m 8M -drive file=/tmp/flash.bin,if=mtd,format=raw < /dev/null > /tmp/out.txt 2>&1 || true
           tail -60 /tmp/out.txt
-          grep -q "G2P|END" /tmp/out.txt
+          # The table in scripts/integrate_chipo.py (flite_g2p) must match.
+          for want in "cheepo|pmPb|" "chee po|pm Pb|" "chee poe|pm Pb|" "chipo|pmPb|" "jarvis|qnRVcS|"; do
+            grep -qF "G2P|$want" /tmp/out.txt || { echo "different phonemes: $want"; exit 1; }
+          done

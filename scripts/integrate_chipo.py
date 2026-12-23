@@ -1389,6 +1389,52 @@ replace_once(
     "CHIPO: wake on several spellings of the name",
 )
 
+# esp-sr turns the wake phrases into phonemes with an English dictionary of 600 KB (libflite_g2p), 15 % of the firmware,
+# to convert the same three phrases at every start. This function takes its place, with the exact results of that
+# library (checked in the emulator by .github/workflows/g2p.yml), so the linker leaves the dictionary out.
+replace_once(
+    main / "audio" / "wake_words" / "custom_wake_word.cc",
+    """#define TAG "CustomWakeWord"
+""",
+    """#define TAG "CustomWakeWord"
+
+// CHIPO: replaces flite_g2p() of esp-sr. The caller frees the result.
+extern "C" char* flite_g2p(const char* graphemes, int map_phonemes) {
+    (void)map_phonemes;
+    static constexpr struct { const char* text; const char* phonemes; } kKnown[] = {
+        {"cheepo", "pmPb"}, {"chee po", "pm Pb"}, {"chee poe", "pm Pb"}, {"chipo", "pmPb"}, {"jarvis", "qnRVcS"},
+    };
+    if (graphemes == nullptr) return strdup("");
+    for (const auto& k : kKnown) {
+        if (strcasecmp(graphemes, k.text) == 0) return strdup(k.phonemes);
+    }
+    // Any other phrase (not used by CHIPO): letter by letter, good enough to be valid.
+    static constexpr char kLetters[] = "aBKDfFGhgqKLMNbPKRSTcVWKYZ";
+    ESP_LOGW(TAG, "No phonemes stored for '%s': approximated", graphemes);
+    std::string out;
+    for (const char* c = graphemes; *c; ++c) {
+        const char l = static_cast<char>(*c | 0x20);
+        if (l >= 'a' && l <= 'z') out += kLetters[l - 'a'];
+        else if (*c == ' ' && !out.empty() && out.back() != ' ') out += ' ';
+    }
+    return strdup(out.c_str());
+}
+""",
+    "CHIPO: stored wake phonemes instead of the 600 KB dictionary",
+)
+replace_once(
+    main / "audio" / "wake_words" / "custom_wake_word.cc",
+    """#include <cJSON.h>
+""",
+    """#include <cJSON.h>
+#include <cstdlib>
+#include <cstring>
+#include <strings.h>
+#include <string>
+""",
+    "CHIPO: includes for the stored wake phonemes",
+)
+
 root_cmake = xiaozhi / "CMakeLists.txt"
 text = root_cmake.read_text(encoding="utf-8")
 new_text, n = re.subn(r'set\(PROJECT_VER "[^"]*"\)', f'set(PROJECT_VER "{chipo_version}")', text, count=1)
