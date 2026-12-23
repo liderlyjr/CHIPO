@@ -63,8 +63,8 @@ int main() {
         CHECK(!full.Add(extra), "full at 8");
         CHECK(full.RemoveAt(3, 0) == 1 && full.Add(extra), "room after removing");
         CHECK(RemindListText({}) == "No tienes recordatorios", "empty list text");
-        CHECK(RemindListText(s.items()).find("18:30 sacar al perro") != std::string::npos, "list text");
-        CHECK(RemindConfirmation(b).find("todos los días a las 08:00") != std::string::npos, "confirmation");
+        CHECK(RemindListText(s.items()).find("6:30 PM sacar al perro") != std::string::npos, "list text");
+        CHECK(RemindConfirmation(b).find("todos los días a las 8:00 AM") != std::string::npos, "confirmation");
     }
     std::printf("== firing\n");
     {

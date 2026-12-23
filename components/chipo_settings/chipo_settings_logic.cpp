@@ -61,9 +61,8 @@ bool BatteryIndicatorVisible(const BatteryView& v) {
 }
 
 int DimPercent(uint32_t idle_ms) {
-    if (idle_ms < 90000u) return 100;
-    if (idle_ms < 300000u) return 40;
-    return 15;
+    // Half an hour at full brightness, then dimmed but always readable (it went to 15 % after 5 min and looked off).
+    return idle_ms < 1800000u ? 100 : 40;
 }
 
 void PixelShift(uint32_t uptime_ms, int* dx, int* dy) {

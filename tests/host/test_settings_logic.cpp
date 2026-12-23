@@ -30,8 +30,8 @@ int main() {
     CHECK(!BatteryCrossedWarning(10, 12, &t), "going up never warns");
 
     CHECK(DimPercent(0) == 100 && DimPercent(89999) == 100, "awake");
-    CHECK(DimPercent(90000) == 40 && DimPercent(299999) == 40, "dim after 90 s");
-    CHECK(DimPercent(300000) == 15, "darker after 5 min");
+    CHECK(DimPercent(300000) == 100 && DimPercent(1799999) == 100, "full brightness for half an hour");
+    CHECK(DimPercent(1800000) == 40 && DimPercent(7200000) == 40, "then dimmed, never nearly off");
 
     int dx, dy, seen = 0;
     bool visited[9] = {};

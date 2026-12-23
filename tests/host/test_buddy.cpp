@@ -121,6 +121,7 @@ int main() {
         CHECK(h.buddy.OnVoiceText("pomodoro"), "pomodoro starts");
         h.Run(500);
         CHECK(std::string(h.buddy.Debug().digits) == "2459" || std::string(h.buddy.Debug().digits) == "2500", "25 min (%s)", h.buddy.Debug().digits);
+        CHECK(h.buddy.Debug().meridiem == -1, "a countdown has no AM / PM");
         h.Run(25u * 60u * 1000u + 1000);
         CHECK(h.buddy.engine().pomodoro_phase() == PomodoroPhase::Break, "break after 25 min");
         CHECK(h.Count("buddy_timer_done") == 1, "sound at the break");
@@ -157,7 +158,7 @@ int main() {
         CHECK(h.buddy.Debug().shown && std::string(h.buddy.Debug().digits) == "0020", "stopwatch on screen (%s)", h.buddy.Debug().digits);
         h.buddy.OnVoiceText("qué hora es");
         h.Run(500);
-        CHECK(std::string(h.buddy.Debug().digits) == "0941", "the hour, not the stopwatch (%s)", h.buddy.Debug().digits);
+        CHECK(std::string(h.buddy.Debug().digits) == " 941", "the hour, not the stopwatch (%s)", h.buddy.Debug().digits);
         h.Run(7000);
         CHECK(h.buddy.Debug().shown && std::string(h.buddy.Debug().digits).substr(0, 2) == "00", "then the stopwatch again (%s)", h.buddy.Debug().digits);
         h.buddy.OnVoiceText("para el cronómetro");
@@ -165,7 +166,7 @@ int main() {
         CHECK(!h.buddy.Debug().shown, "a stopped stopwatch leaves");
         h.buddy.OnVoiceText("qué hora es");
         h.Run(500);
-        CHECK(std::string(h.buddy.Debug().digits) == "0941", "the hour after using the stopwatch (%s)", h.buddy.Debug().digits);
+        CHECK(std::string(h.buddy.Debug().digits) == " 941", "the hour after using the stopwatch (%s)", h.buddy.Debug().digits);
         h.Run(7000);
         h.buddy.OnVoiceText("cronómetro");
         h.buddy.OnVoiceText("temporizador de 5 minutos");
@@ -187,7 +188,7 @@ int main() {
         h.Run(500);
         CHECK(h.buddy.ringing(), "rings at 07:30");
         CHECK(h.Count("buddy_alarm") >= 1, "alarm sound");
-        CHECK(std::string(h.buddy.Debug().digits) == "0730", "the screen shows the time (%s)", h.buddy.Debug().digits);
+        CHECK(std::string(h.buddy.Debug().digits) == " 730", "the screen shows the time (%s)", h.buddy.Debug().digits);
         h.buddy.OnTouch(false);
         CHECK(!h.buddy.ringing() && h.buddy.engine().alarm_set() && h.buddy.engine().alarm_minute() == 39, "tap snoozes 9 minutes");
         h.SetWall(7, 39);
@@ -217,13 +218,14 @@ int main() {
         CHECK(h.buddy.bedtime() && !h.scenes.empty() && h.scenes[0] == "night", "night scene requested");
         h.Run(500);
         auto dbg = h.buddy.Debug();
-        CHECK(dbg.shown && std::string(dbg.digits) == "2305", "dim clock (%s)", dbg.digits);
+        CHECK(dbg.shown && std::string(dbg.digits) == "1105", "dim clock (%s)", dbg.digits);
+        CHECK(dbg.meridiem == 1, "PM (%d)", dbg.meridiem);
         h.buddy.OnTouch(false);
         h.Run(500);
         CHECK(h.buddy.bedtime() && h.buddy.Debug().shown, "a short tap (a knock on the table) does not wake it");
         h.SetWall(23, 6);
         h.Run(500);
-        CHECK(std::string(h.buddy.Debug().digits) == "2306", "clock follows the time");
+        CHECK(std::string(h.buddy.Debug().digits) == "1106", "clock follows the time");
         h.buddy.OnVoiceText("despiértame a las 7");
         h.Run(500);
         h.buddy.OnTouch(true);
@@ -266,10 +268,11 @@ int main() {
         h.Run(440);
         auto dbg = h.buddy.Debug();
         CHECK(h.buddy.desk_clock() && dbg.shown && dbg.rotation == 1, "clock up, turned for the left side (rot %d)", dbg.rotation);
-        CHECK(std::string(dbg.digits) == "0941" && dbg.brightness >= 200, "bright time (%s, %d)", dbg.digits, dbg.brightness);
+        CHECK(std::string(dbg.digits) == " 941" && dbg.brightness >= 200, "bright time (%s, %d)", dbg.digits, dbg.brightness);
+        CHECK(dbg.meridiem == 0, "AM (%d)", dbg.meridiem);
         h.SetWall(9, 42);
         h.Run(500);
-        CHECK(std::string(h.buddy.Debug().digits) == "0942", "follows the time");
+        CHECK(std::string(h.buddy.Debug().digits) == " 942", "follows the time");
         h.buddy.OnVoiceText("temporizador de 1 minuto");
         h.Run(8000);
         CHECK(h.buddy.Debug().shown && h.buddy.Debug().rotation == 1 && h.buddy.engine().timer_active(),

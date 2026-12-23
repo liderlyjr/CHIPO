@@ -249,7 +249,7 @@ bool ChipoBuddy::Handle(const BuddyCommand& cmd) {
     case BuddyIntent::SetAlarm:
         engine_.SetAlarm(cmd.hour, cmd.minute);
         alarm_snoozes_ = 0;
-        std::snprintf(buf, sizeof buf, "Alarma a las %02d:%02d", cmd.hour, cmd.minute);
+        std::snprintf(buf, sizeof buf, "Alarma a las %d:%02d %s", cmd.hour % 12 == 0 ? 12 : cmd.hour % 12, cmd.minute, cmd.hour >= 12 ? "PM" : "AM");
         Note(buf);
         return Chime();
     case BuddyIntent::CancelAlarm:
@@ -349,8 +349,10 @@ void ChipoBuddy::Render(uint32_t now_ms) {
     const bool blink = (now_ms / 500u) % 2u == 0;
     auto wall_digits = [&](bool dim) {
         if (have_wall) {
-            s.digits[0] = static_cast<char>('0' + wall.hour / 10);
-            s.digits[1] = static_cast<char>('0' + wall.hour % 10);
+            const int h12 = wall.hour % 12 == 0 ? 12 : wall.hour % 12;  // 12-hour clock with AM / PM
+            s.digits[0] = h12 >= 10 ? '1' : ' ';
+            s.digits[1] = static_cast<char>('0' + h12 % 10);
+            s.meridiem = wall.hour >= 12 ? 1 : 0;
             s.digits[2] = static_cast<char>('0' + wall.minute / 10);
             s.digits[3] = static_cast<char>('0' + wall.minute % 10);
             s.colon = dim ? true : (wall.second % 2 == 0);
@@ -431,7 +433,8 @@ void ChipoBuddy::Render(uint32_t now_ms) {
         s.brightness = 100;  // dim: it is on the bedside table
         s.caption = "";
         if (engine_.alarm_set()) {
-            std::snprintf(footer_, sizeof footer_, "Alarma %02d:%02d", engine_.alarm_hour(), engine_.alarm_minute());
+            std::snprintf(footer_, sizeof footer_, "Alarma %d:%02d %s", engine_.alarm_hour() % 12 == 0 ? 12 : engine_.alarm_hour() % 12,
+                          engine_.alarm_minute(), engine_.alarm_hour() >= 12 ? "PM" : "AM");
             s.footer = footer_;
         } else {
             s.footer = have_wall ? "" : "Sin hora (falta Wi-Fi)";

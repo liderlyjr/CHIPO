@@ -182,8 +182,8 @@ RemindCommand ParseRemindCommand(const char* text, bool ringing) {
 
 // ---- texts ---------------------------------------------------------------------------------------------
 std::string RemindClock(int hour, int minute) {
-    char buf[8];
-    std::snprintf(buf, sizeof(buf), "%02d:%02d", hour, minute);
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%d:%02d %s", hour % 12 == 0 ? 12 : hour % 12, minute, hour >= 12 ? "PM" : "AM");
     return buf;
 }
 

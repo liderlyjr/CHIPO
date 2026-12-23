@@ -122,3 +122,9 @@
 - Quedan como posibles recortes: fuente de respaldo de XiaoZhi (254 KB) y página de configuración Wi-Fi sin comprimir (138 KB).
 - Cada compilación imprime ahora qué ocupa cada parte ("What takes the space").
 - La fuente del reconocedor y el umbral no cambian. Falta comprobar en la placa que despierta igual con "Chipo".
+
+## 0.7.31 — tarda más en dormirse y hora en AM / PM
+- La pantalla sigue a brillo completo 30 min sin hablarle ni tocarlo; después se duerme y baja al 40 %, sin oscurecerse más. Antes XiaoZhi la bajaba al 20 % tras 1 min, la cara se dormía a los 2 min y a los 5 min quedaba al 15 %, que parecía apagada.
+- El apagado sigue siendo tras 1 h de reposo con batería.
+- Hora de 12 horas con AM / PM en bloques en el reloj (derecho y tumbado), el modo noche y la alarma; en texto, en la franja de hora, la alarma y los recordatorios.
+- **Sin probar en la placa**: legibilidad y consumo de batería con la pantalla encendida más tiempo.

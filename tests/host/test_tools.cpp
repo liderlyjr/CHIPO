@@ -92,11 +92,11 @@ int main() {
         CHECK(!dbg.strip_visible && !dbg.ring_visible && dbg.tool == ChipoTools::Tool::None, "nothing at first");
         r.Run(1500);
         dbg = r.tools.Debug();
-        CHECK(dbg.strip_visible && std::strcmp(dbg.time_text, "09:41") == 0, "time shown: '%s'", dbg.time_text);
+        CHECK(dbg.strip_visible && std::strcmp(dbg.time_text, "9:41 AM") == 0, "time shown: '%s'", dbg.time_text);
         CHECK(dbg.temp_visible && dbg.temp_c == 21, "temperature shown");
         r.minute = 5; r.hour = 23;
         r.Run(700);
-        CHECK(std::strcmp(r.tools.Debug().time_text, "23:05") == 0, "time follows the clock: '%s'", r.tools.Debug().time_text);
+        CHECK(std::strcmp(r.tools.Debug().time_text, "11:05 PM") == 0, "time follows the clock: '%s'", r.tools.Debug().time_text);
         r.calm = false;
         r.Run(1500);
         CHECK(!r.tools.Debug().strip_visible && !r.tools.Debug().temp_visible, "hidden while CHIPO is busy");

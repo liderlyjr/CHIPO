@@ -18,6 +18,7 @@ struct BuddyScreen {
     const char* footer = "";
     uint32_t color = 0xFF9A2E;  // amber
     uint8_t brightness = 255;   // 0..255: the bedside clock is dim
+    int8_t meridiem = -1;       // time of day only: 0 AM, 1 PM, -1: not an hour (no letters)
     int progress = -1;          // blocks still to go in the row under the digits (0..kProgressBlocks), -1: no row
 };
 
@@ -42,6 +43,7 @@ public:
     struct DebugInfo {
         bool shown;
         char digits[5];
+        int meridiem;      // 0 AM, 1 PM, -1 none
         bool colon_on;
         int lit_segments;  // how many segments are lit
         uint32_t color;
@@ -70,6 +72,9 @@ private:
     lv_obj_t* seg_[4][7] = {};
     lv_obj_t* dot_[2] = {};
     lv_obj_t* prog_[kProgressBlocks] = {};
+    lv_obj_t* ampm_[9] = {};      // the letters AM / PM in small blocks (A and P share their four bars)
+    int meridiem_ = -1;           // what the letters say now
+    int shift_ = 0;               // empty blocks on the left of the hour (2: " 3:25", 1: "10:25"), taken off to centre it
     int prog_shown_ = -2;  // what the row shows now (-2: nothing applied yet)
     lv_obj_t* caption_ = nullptr;
     lv_obj_t* footer_ = nullptr;

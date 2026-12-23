@@ -232,9 +232,11 @@ int main() {
         CHECK(FoldAccents("Sí, sin duda") == "Si, sin duda", "fold");
         CHECK(FoldAccents("Pregúntame más tarde ¿ok? ¡ñu!") == "Preguntame mas tarde ok? nu!", "fold 2: %s", FoldAccents("Pregúntame más tarde ¿ok? ¡ñu!").c_str());
         CHECK(FoldAccents(nullptr).empty(), "null");
-        char buf[8];
-        CHECK(FormatClock(9, 41, buf, sizeof buf) && std::strcmp(buf, "09:41") == 0, "clock");
-        CHECK(FormatClock(0, 0, buf, sizeof buf) && std::strcmp(buf, "00:00") == 0, "midnight");
+        char buf[12];
+        CHECK(FormatClock(9, 41, buf, sizeof buf) && std::strcmp(buf, "9:41 AM") == 0, "clock");
+        CHECK(FormatClock(0, 0, buf, sizeof buf) && std::strcmp(buf, "12:00 AM") == 0, "midnight");
+        CHECK(FormatClock(12, 5, buf, sizeof buf) && std::strcmp(buf, "12:05 PM") == 0, "noon");
+        CHECK(FormatClock(23, 59, buf, sizeof buf) && std::strcmp(buf, "11:59 PM") == 0, "night");
         CHECK(!FormatClock(24, 0, buf, sizeof buf) && !FormatClock(5, 60, buf, sizeof buf) && !FormatClock(-1, 0, buf, sizeof buf), "range");
         CHECK(!FormatClock(5, 5, buf, 4), "small buffer");
         CHECK(RemainingFraction(0, 100) == 0.0f && RemainingFraction(100, 100) == 1.0f && RemainingFraction(50, 100) == 0.5f, "fraction");

@@ -87,7 +87,7 @@ public:
     struct DebugInfo {
         Tool tool;
         bool strip_visible;
-        char time_text[8];
+        char time_text[12];
         bool temp_visible;
         int temp_c;
         bool ring_visible;
@@ -150,7 +150,7 @@ private:
     lv_obj_t* temp_num_ = nullptr;
     lv_obj_t* temp_unit_ = nullptr;
     float strip_opa_ = 0;
-    char time_text_[8] = "";
+    char time_text_[12] = "";
     int temp_c_ = 0;
     bool temp_shown_ = false;
     uint32_t last_strip_ms_ = 0;

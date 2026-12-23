@@ -145,8 +145,8 @@ std::string FoldAccents(const char* utf8) {
 }
 
 bool FormatClock(int hour, int minute, char* out, size_t size) {
-    if (!out || size < 6 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
-    std::snprintf(out, size, "%02d:%02d", hour, minute);
+    if (!out || size < 9 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
+    std::snprintf(out, size, "%d:%02d %s", hour % 12 == 0 ? 12 : hour % 12, minute, hour >= 12 ? "PM" : "AM");
     return true;
 }
 
