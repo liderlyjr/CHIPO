@@ -11,7 +11,11 @@ set(CHIPO_DRIVE_SRCS
 file(GLOB CHIPO_DRIVE_CLIPS ${CMAKE_CURRENT_SOURCE_DIR}/clips/*.ogg)
 # The lite profile has no rain/fire/noise, games or offline murmurs: their sounds (110 KB) stay out of the firmware.
 # murmur_2 stays: it is the giggle when the face is tickled.
-file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../chipo_face/include/chipo_features.h CHIPO_LITE_ON REGEX "^#define CHIPO_LITE 1")
+# (Not in the early requirements scan: there CMAKE_CURRENT_SOURCE_DIR is another folder and the clips do not matter.)
+set(CHIPO_LITE_ON "")
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../chipo_face/include/chipo_features.h CHIPO_LITE_ON REGEX "^#define CHIPO_LITE 1")
+endif()
 if(CHIPO_LITE_ON)
     list(FILTER CHIPO_DRIVE_CLIPS EXCLUDE REGEX "/(ambient_|murmur_[134]|fun_|oops)[^/]*[.]ogg$")
 endif()
