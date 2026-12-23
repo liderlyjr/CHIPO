@@ -30,6 +30,7 @@ public:
         std::function<bool(int* temp_c)> temperature;                // newest downloaded weather, false if none
         std::function<void()> refresh_weather;                       // silent background download
         std::function<bool(float* remaining, bool* work)> pomodoro;  // a pomodoro runs: fraction left, work period?
+        std::function<bool()> hat_on;                                // a hat covers the top: the time goes down next to the temperature
         std::function<bool()> face_calm;                             // CHIPO is idle and nothing else is going on
         std::function<bool()> other_screen;                          // weather, clock, lamp, car mode... cover the face
         std::function<void(const char* app)> open_app;               // launcher: "weather", "settings", "dice", "coin"
@@ -87,6 +88,7 @@ public:
     struct DebugInfo {
         Tool tool;
         bool strip_visible;
+        bool time_low;  // the time is at the bottom (hat on)
         char time_text[12];
         bool temp_visible;
         int temp_c;
@@ -151,6 +153,8 @@ private:
     lv_obj_t* temp_unit_ = nullptr;
     float strip_opa_ = 0;
     char time_text_[12] = "";
+    void PlaceStrip(int minute);
+    int strip_place_[4] = {-1, -1, -1, -1};  // what the strip was last laid out for
     int temp_c_ = 0;
     bool temp_shown_ = false;
     uint32_t last_strip_ms_ = 0;

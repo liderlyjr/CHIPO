@@ -966,6 +966,7 @@ replace_once(
             hooks.pomodoro = [this](float* remaining, bool* work) {
                 return chipo_buddy_ && chipo_buddy_->PomodoroProgress(remaining, work);
             };
+            hooks.hat_on = [this]() { return chipo_face_ && chipo_face_->hat_shown(); };
             hooks.face_calm = [this]() {
                 if (GetDeviceState() != kDeviceStateIdle || !chipo_face_) return false;
                 const auto info = chipo_face_->Debug();
@@ -996,7 +997,7 @@ replace_once(
                 auto buddy = [this](const char* phrase) { if (chipo_buddy_) chipo_buddy_->OnVoiceText(phrase); };
                 if (!strcmp(mode, "night")) buddy("buenas noches");
                 else if (!strcmp(mode, "pomodoro")) buddy("pomodoro");
-                else if (!strcmp(mode, "clock")) { if (chipo_buddy_) chipo_buddy_->SetDeskClock(true); }
+                else if (!strcmp(mode, "clock")) { if (chipo_buddy_) chipo_buddy_->SetMenuClock(true); }
                 else if (!strcmp(mode, "timer")) buddy("temporizador 5 minutos");
                 else if (!strcmp(mode, "stopwatch")) buddy("cronometro");
                 else if (!strcmp(mode, "stop")) {

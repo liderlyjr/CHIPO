@@ -27,7 +27,8 @@ constexpr uint32_t kStrokeJoinMs = 220;  // a press this soon after a release co
 constexpr int kStrokeJoinPx = 240;       // ... if it starts within this distance of the last point
 constexpr int kEdgeSwipePx = 40;     // vertical drag from the top strip that opens the control panel
 constexpr uint32_t kToolTickMs = 25;  // while a tool is open the screen is redrawn 40 times per second
-constexpr uint32_t kPrefetchEveryMs = 30u * 60u * 1000u;
+constexpr uint32_t kPrefetchEveryMs = 10u * 60u * 1000u;
+constexpr uint32_t kPrefetchRetryMs = 60u * 1000u;  // no temperature yet (no Wi-Fi, or in a conversation): try again soon
 constexpr uint32_t kWeatherMaxAgeMs = 3u * 60u * 60u * 1000u;
 constexpr int kStripOpa = 150;   // the strip is dim on purpose: AMOLED burn-in and it must not compete with the face
 constexpr int kRingOpa = 190;
@@ -1039,6 +1040,29 @@ void ChipoTools::Step(uint32_t now_ms) {
     }
 }
 
+// Time on top and temperature at the bottom; with a hat on, both on the bottom line, side by side.
+void ChipoTools::PlaceStrip(int minute) {
+    const bool low = hooks_.hat_on && hooks_.hat_on();
+    const int drift = minute / 5;  // burn-in: the strip moves a couple of pixels every few minutes
+    lv_obj_update_layout(time_label_);
+    lv_obj_update_layout(temp_row_);
+    const int tw = time_text_[0] ? lv_obj_get_width(time_label_) : 0;
+    const int rw = temp_shown_ ? lv_obj_get_width(temp_row_) : 0;
+    const int want[4] = {low, drift, tw, rw};
+    if (std::equal(want, want + 4, strip_place_)) return;
+    std::copy(want, want + 4, strip_place_);
+    const int margin = std::max(18, std::min(w_, h_) / 22);
+    const int dx = (drift % 3 - 1) * 2, dy = ((minute / 15) % 2) * 2;
+    if (!low) {
+        lv_obj_align(time_label_, LV_ALIGN_TOP_MID, dx, margin + dy);
+        lv_obj_align(temp_row_, LV_ALIGN_BOTTOM_MID, 0, -margin);
+        return;
+    }
+    const int gap = tw && rw ? 36 : 0;
+    lv_obj_align(time_label_, LV_ALIGN_BOTTOM_MID, dx - (rw + gap) / 2, -margin - dy);
+    lv_obj_align(temp_row_, LV_ALIGN_BOTTOM_MID, dx + (tw + gap) / 2, -margin - dy);
+}
+
 void ChipoTools::UpdateStrip(uint32_t now_ms) {
     // Look at the world twice a second; fade every tick.
     if (now_ms - last_strip_ms_ >= 500 || last_strip_ms_ == 0) {
@@ -1054,9 +1078,6 @@ void ChipoTools::UpdateStrip(uint32_t now_ms) {
             if (FormatClock(hour, minute, text, sizeof text) && std::strcmp(text, time_text_) != 0) {
                 std::strcpy(time_text_, text);
                 lv_label_set_text(time_label_, time_text_);
-                // Burn-in: the strip drifts a couple of pixels every few minutes.
-                const int dx = ((minute / 5) % 3 - 1) * 2;
-                lv_obj_align(time_label_, LV_ALIGN_TOP_MID, dx, std::max(18, std::min(w_, h_) / 22) + ((minute / 15) % 2) * 2);
             }
         } else {
             time_text_[0] = '\0';
@@ -1070,8 +1091,9 @@ void ChipoTools::UpdateStrip(uint32_t now_ms) {
             lv_label_set_text(temp_num_, buf);
         }
         temp_shown_ = have_temp;
+        PlaceStrip(minute);
         if (info_on_ && hooks_.refresh_weather && static_cast<int32_t>(now_ms - next_prefetch_ms_) >= 0) {
-            next_prefetch_ms_ = now_ms + kPrefetchEveryMs;
+            next_prefetch_ms_ = now_ms + (have_temp ? kPrefetchEveryMs : kPrefetchRetryMs);
             hooks_.refresh_weather();
         }
     }
@@ -1256,6 +1278,7 @@ void ChipoTools::UpdateSubtitle(uint32_t now_ms) {
 ChipoTools::DebugInfo ChipoTools::Debug() const {
     DebugInfo d{};
     d.tool = tool_;
+    d.time_low = strip_place_[0] == 1;
     d.strip_visible = time_label_ && !lv_obj_has_flag(time_label_, LV_OBJ_FLAG_HIDDEN);
     std::snprintf(d.time_text, sizeof d.time_text, "%s", time_text_);
     d.temp_visible = temp_row_ && !lv_obj_has_flag(temp_row_, LV_OBJ_FLAG_HIDDEN);

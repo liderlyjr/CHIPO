@@ -45,6 +45,8 @@ public:
     // CHIPO lies on its side like a bedside clock (reported by the face after a while): show the big clock
     // turned to be read from the front. `side` is -1 for the left side down (right edge up), +1 for the right.
     void SetDeskClock(bool on, int side = -1);
+    // The clock chosen in the menu: upright, until a tap closes it. Laid on its side it turns, and stood up it is upright again.
+    void SetMenuClock(bool on);
     bool desk_clock() const { return desk_clock_; }
 
     // A pomodoro is running: fraction of the current period still to go (0..1) and whether it is a work period.
@@ -94,7 +96,10 @@ private:
     BuddyEngine engine_;
     bool running_ = false;
     bool bedtime_ = false;
-    bool desk_clock_ = false;
+    bool desk_clock_ = false;  // the clock stays on screen: lying on its side or chosen in the menu
+    bool menu_clock_ = false;
+    int lying_side_ = 0;       // 0: not lying on its side
+    void ApplyDeskClock();
 
     uint32_t peek_until_ = 0;
     bool peeking_ = false;

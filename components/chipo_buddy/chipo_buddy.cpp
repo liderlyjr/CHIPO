@@ -107,6 +107,7 @@ void ChipoBuddy::StopAll() {
     if (ring_ != Ring::None) StopRinging(false);
     peeking_ = false;
     clock_on_ = false;
+    SetMenuClock(false);
 }
 
 void ChipoBuddy::StartRinging(Ring kind, const char* text) {
@@ -140,13 +141,24 @@ void ChipoBuddy::StopRinging(bool snooze) {
 
 void ChipoBuddy::SetDeskClock(bool on, int side) {
     if (!running_) return;
-    desk_clock_ = on;
-    if (!on && !bedtime_ && ring_ == Ring::None && !peeking_) {
+    lying_side_ = on ? (side > 0 ? 1 : -1) : 0;
+    ApplyDeskClock();
+}
+
+void ChipoBuddy::SetMenuClock(bool on) {
+    if (!running_ || on == menu_clock_) return;
+    menu_clock_ = on;
+    ApplyDeskClock();
+}
+
+void ChipoBuddy::ApplyDeskClock() {
+    desk_clock_ = menu_clock_ || lying_side_ != 0;
+    if (!desk_clock_ && !bedtime_ && ring_ == Ring::None && !peeking_) {
         view_.Hide();          // the digits switch off still turned, as they were read...
         view_.SetRotation(0);  // ...and the view goes upright once they are gone
         return;
     }
-    view_.SetRotation(on ? (side > 0 ? 2 : 1) : 0);
+    view_.SetRotation(lying_side_ == 0 ? 0 : (lying_side_ > 0 ? 2 : 1));
 }
 
 void ChipoBuddy::EnterBedtime() {
@@ -183,6 +195,11 @@ void ChipoBuddy::OnTouch(bool long_press) {
     if (long_press && bedtime_) {
         LeaveBedtime();
         Scene("morning");
+        return;
+    }
+    if (menu_clock_ && !bedtime_ && !long_press) {  // a tap closes the clock chosen in the menu
+        peeking_ = false;
+        SetMenuClock(false);
         return;
     }
     // A short tap closes a peek of a countdown.

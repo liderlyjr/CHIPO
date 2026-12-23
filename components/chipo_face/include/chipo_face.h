@@ -186,6 +186,7 @@ public:
     void SetDateSource(DateSource source) { date_source_ = std::move(source); }
     void SetCostume(Costume costume);
     Costume costume() const { return costume_; }
+    bool hat_shown() const { return hat_shown_; }
     // Dance: the face bounces and sways, the mouth follows the loudness and the glow cycles through colours. The beat hops
     // come from loudness peaks of the level source (see chipo_audio_level.h); with no sound it just sways gently.
     // Ends by itself after 3 minutes. It keeps CHIPO awake while it lasts.
