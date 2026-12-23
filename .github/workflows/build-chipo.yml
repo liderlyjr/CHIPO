@@ -113,6 +113,17 @@ jobs:
           . "$IDF_PATH/export.sh"
           xtensa-esp32s3-elf-addr2line -pfiaC -e build/xiaozhi.elf 0x420f870d 0x420fd972 0x420fdc6c 0x42106d8a 0x420fc8c3 0x420fc93f 0x420f4595 0x420efc66 0x420f3ac5 0x420fde6c 0x420e65c9
 
+      - name: What takes the space (app partition)
+        if: success()
+        continue-on-error: true
+        working-directory: build/xiaozhi-esp32
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          grep -E "OPTIMIZATION|CONFIG_LV_FONT|LOG_DEFAULT_LEVEL|LOG_MAXIMUM|ASSERTION|BT_|MBEDTLS_CERT|CONFIG_LV_USE_(DEMO|EXAMPLE|THORVG|LOTTIE|GIF)|CXX_EXCEPT|RTTI" sdkconfig | grep "=y\|=[0-9]" || true
+          idf.py size-components 2>/dev/null | cut -c1-170 | head -90 || true
+          idf.py size-files 2>/dev/null | cut -c1-170 | head -70 || true
+          xtensa-esp32s3-elf-nm -S --size-sort -r -C build/xiaozhi.elf | head -90 || true
+
       - name: Upload firmware files
         if: success()
         uses: actions/upload-artifact@v4
