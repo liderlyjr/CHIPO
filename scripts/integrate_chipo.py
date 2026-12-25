@@ -1131,6 +1131,18 @@ replace_once(
             };
             hooks.overlay_active = overlay;
             hooks.emotion = [this](const char* name, uint32_t ms) { if (chipo_face_) chipo_face_->ShowEmotionByName(name, ms); };
+            hooks.indicator_place = [this, overlay]() {  // the battery turns with the clock and keeps clear of the hat
+                ChipoBatteryIcon::Place p;
+                if (chipo_buddy_ && chipo_buddy_->screen_shown()) {
+                    p.where = ChipoBatteryIcon::Place::Where::Clock;
+                    p.rotation = chipo_buddy_->rotation();
+                    if (chipo_buddy_->bedtime()) p.brightness = 35;
+                } else if (chipo_face_ && chipo_face_->hat_shown() && !overlay()) {
+                    p.where = ChipoBatteryIcon::Place::Where::UnderFace;
+                    p.hidden = GetDeviceState() != kDeviceStateIdle;  // the subtitles go there
+                }
+                return p;
+            };
             hooks.keep_awake = [this, overlay]() { return GetDeviceState() != kDeviceStateIdle || overlay() || (chipo_buddy_ && chipo_buddy_->desk_clock()); };
             if (!chipo_settings_->Start(lv_screen_active(), std::move(hooks), CHIPO_OS_VERSION)) {
                 chipo_settings_.reset();

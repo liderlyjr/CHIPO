@@ -208,6 +208,6 @@ g++ -std=gnu++23 -O1 -g $SAN $LVFLAGS -Itests/host/stub -Icomponents/chipo_scene
 
 echo "== chipo_settings (LVGL)"
 g++ -std=gnu++23 -O1 -g $SAN $LVFLAGS -Itests/host/stub -Icomponents/chipo_settings/include -w -Wl,--wrap=lv_timer_create \
-    tests/host/test_settings.cpp components/chipo_settings/chipo_settings.cpp components/chipo_settings/chipo_settings_logic.cpp \
+    tests/host/test_settings.cpp components/chipo_settings/chipo_settings.cpp components/chipo_settings/chipo_battery_icon.cpp components/chipo_settings/chipo_settings_logic.cpp \
     "$OUT"/obj/*.o -o "$OUT/test_settings"
 "$OUT/test_settings"

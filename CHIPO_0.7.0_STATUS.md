@@ -135,3 +135,10 @@
 - Con el gorro de Navidad puesto, la hora de la cara baja junto a la temperatura (el gorro la tapaba).
 - Temperatura: si no se puede descargar se reintenta cada minuto (antes, un solo intento a los 20 s de encender y otro a los 30 min); con dato, se renueva cada 10 min.
 - **Sin probar en la placa.**
+
+## 0.7.33 — batería rediseñada, y gira con el reloj
+- Batería de cuatro bloques con el número en bloques, como el reloj. Cargando: un rayo, y parpadea el bloque que se está llenando. Verde cargando, ámbar baja, roja y parpadeando casi vacía.
+- Con Chipo tumbado gira igual que la hora y queda centrada encima (antes se quedaba de lado en la esquina). En el modo noche se atenúa.
+- Con el gorro de Navidad baja debajo de la cara; mientras habla se esconde para no tapar los subtítulos.
+- Igual que antes, solo se ve cargando o con batería baja.
+- **Sin probar en la placa.**

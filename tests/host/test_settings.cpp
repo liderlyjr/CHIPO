@@ -42,8 +42,10 @@ struct Rig {
     int gazes = 0, lifts = 0;
     int clock_calls = 0;
     float gnx = 9, gny = 9;
+    ChipoBatteryIcon::Place place;
     bool Start() {
         ChipoSettings::Hooks h;
+        h.indicator_place = [this] { return place; };
         h.get_volume = [this] { return volume; };
         h.set_volume = [this](int v) { volume = v; };
         h.get_brightness = [this] { return brightness; };
@@ -191,6 +193,43 @@ int main() {
         for (int i = 0; i < 4; ++i) r.Run(1000);  // blinking: must not crash
         r.battery_ok = false; r.Run(6000);
         CHECK(!r.s.Debug().indicator_visible && r.s.Debug().battery_state == BatteryState::Unknown, "no reading: no indicator, nothing invented");
+    }
+
+    std::printf("== battery indicator: blocks, and it turns with the clock\n");
+    {
+        using Where = ChipoBatteryIcon::Place::Where;
+        Rig r; r.Start();
+        r.charging = true; r.level = 12;
+        r.Run(6000);
+        auto i = r.s.Debug().indicator;
+        CHECK(i.shown && i.blocks == 0 && i.w > i.h && i.x + i.w == 450 && i.y == 25, "upright, top right (%d,%d %dx%d)", i.x, i.y, i.w, i.h);
+        const int length = i.w, thick = i.h;
+        const bool was = i.blink_on;
+        r.Run(1000);
+        CHECK(r.s.Debug().indicator.blink_on != was, "charging: the next block blinks");
+        r.place.where = Where::Clock; r.place.rotation = 1;
+        r.Run(1000);
+        i = r.s.Debug().indicator;
+        CHECK(i.w == thick && i.h == length && i.x == 480 - 88 - thick && i.y == (480 - length) / 2, "turned right, centred over the digits (%d,%d)", i.x, i.y);
+        r.place.rotation = 2;
+        r.Run(1000);
+        i = r.s.Debug().indicator;
+        CHECK(i.w == thick && i.h == length && i.x == 88 && i.y == (480 - length) / 2, "turned left (%d,%d)", i.x, i.y);
+        r.place = {}; r.place.where = Where::UnderFace;
+        r.Run(1000);
+        i = r.s.Debug().indicator;
+        CHECK(i.w == length && i.x == (480 - length) / 2 && i.y == 368, "hat on: under the face (%d,%d)", i.x, i.y);
+        r.place.hidden = true;
+        r.Run(1000);
+        CHECK(!r.s.Debug().indicator.shown, "out of the way of the subtitles");
+        r.place = {};
+        for (int level : {0, 7, 25, 50, 99}) {
+            r.level = level; r.Run(6000);
+            i = r.s.Debug().indicator;
+            CHECK(i.shown && i.blocks == level / 25 && i.x + i.w == 450, "%d %%: %d blocks, right edge %d", level, i.blocks, i.x + i.w);
+        }
+        r.charging = false; r.level = 10; r.Run(6000);
+        CHECK(r.s.Debug().indicator.blocks == 1, "low: one block left");
     }
 
     std::printf("== tired face on low battery\n");

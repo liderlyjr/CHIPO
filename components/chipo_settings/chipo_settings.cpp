@@ -7,7 +7,7 @@
 #include <cstring>
 
 namespace {
-constexpr uint32_t kTickMs = 1000;
+constexpr uint32_t kTickMs = 250;  // the battery indicator turns with the clock
 constexpr uint32_t kMenuIdleCloseMs = 30000;
 constexpr uint32_t kBatteryEveryMs = 5000;
 constexpr uint32_t kRestartArmMs = 3000;
@@ -104,7 +104,7 @@ bool ChipoSettings::Start(lv_obj_t* parent, Hooks hooks, const char* version, co
     if (h <= 0) h = 480;
     (void)w; (void)h;
     Build(font, version ? version : "");
-    if (!menu_ || !indicator_) {
+    if (!menu_ || !indicator_.created()) {
         Stop();
         return false;
     }
@@ -144,9 +144,8 @@ void ChipoSettings::Stop() {
     if (dimmed_ && hooks_.set_brightness) hooks_.set_brightness(user_brightness_, false);
     dimmed_ = false;
     if (menu_) lv_obj_delete(menu_);
-    if (indicator_) lv_obj_delete(indicator_);
+    indicator_.Destroy();
     menu_ = bar_vol_ = bar_bri_ = val_vol_ = val_bri_ = info_bat_ = info_wifi_ = info_ver_ = restart_label_ = nullptr;
-    indicator_ = indicator_fill_ = indicator_text_ = nullptr;
     open_ = false;
     running_ = false;
 }
@@ -159,16 +158,8 @@ void ChipoSettings::Build(const lv_font_t* font, const char* version) {
     int h = static_cast<int>(lv_display_get_vertical_resolution(nullptr));
     if (w <= 0) w = kLayoutW;
     if (h <= 0) h = kLayoutH;
-    // ---- battery indicator (top-right side, only while charging or low) -----------------------
-    // Keep the centre clear for the clock and XiaoZhi/CHIPO status overlays.
-    indicator_ = Box(lv_screen_active(), std::max(8, w - 128), 14, 104, 36, 0, 0x000000, 0);
-    lv_obj_t* cell = Box(indicator_, 72, 7, 28, 18, 4, 0x000000, 0);  // a little battery made of blocks
-    lv_obj_set_style_border_width(cell, 3, 0);
-    lv_obj_set_style_border_color(cell, lv_color_hex(kGreen), 0);
-    Box(indicator_, 101, 12, 3, 8, 0, kGreen);
-    indicator_fill_ = Box(cell, 5, 5, 4, 8, 0, kGreen);
-    indicator_text_ = Text(indicator_, font, 0, 0, 66, kGreen, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_add_flag(indicator_, LV_OBJ_FLAG_HIDDEN);
+    // ---- battery indicator (only while charging or low) ----------------------------------------
+    indicator_.Create(lv_screen_active(), w, h);
 
     // ---- menu ---------------------------------------------------------------------------------
     menu_ = Box(lv_screen_active(), 0, 0, w, h, 0, 0x000000);
@@ -375,27 +366,7 @@ void ChipoSettings::UpdateBattery(uint32_t now_ms) {
         last_tired_ms_ = now_ms;
         hooks_.emotion("tired", 7000);
     }
-    const bool show = BatteryIndicatorVisible(battery_);
-    if (show != indicator_visible_) {
-        indicator_visible_ = show;
-        if (show) lv_obj_remove_flag(indicator_, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(indicator_, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (show) {
-        const uint32_t color = battery_.state == BatteryState::Charging ? kGreen
-                             : battery_.state == BatteryState::Critical ? kRed : kAmber;
-        const lv_color_t c = lv_color_hex(color);
-        if (!lv_color_eq(lv_obj_get_style_bg_color(indicator_fill_, LV_PART_MAIN), c)) {
-            lv_obj_set_style_bg_color(indicator_fill_, c, 0);
-            lv_obj_set_style_text_color(indicator_text_, c, 0);
-            lv_obj_set_style_border_color(lv_obj_get_parent(indicator_fill_), c, 0);
-            lv_obj_set_style_bg_color(lv_obj_get_child(indicator_, 1), c, 0);
-        }
-        char buf[16];
-        std::snprintf(buf, sizeof(buf), "%d%%", battery_.percent);
-        SetText(indicator_text_, buf);
-        lv_obj_set_width(indicator_fill_, std::max(3, (battery_.percent * 18) / 100));
-    }
+    indicator_.Set(battery_, BatteryIndicatorVisible(battery_));
     if (open_) Refresh();
 }
 
@@ -433,11 +404,8 @@ void ChipoSettings::Step(uint32_t now_ms) {
         restart_armed_until_ms_ = 0;
         lv_label_set_text(restart_label_, "Reiniciar");
     }
-    if (indicator_visible_ && battery_.state == BatteryState::Critical) {  // blinks when nearly empty
-        lv_obj_set_style_opa(indicator_, ((now_ms / 1000) % 2) ? LV_OPA_40 : LV_OPA_COVER, 0);
-    } else if (indicator_ && lv_obj_get_style_opa(indicator_, LV_PART_MAIN) != LV_OPA_COVER) {
-        lv_obj_set_style_opa(indicator_, LV_OPA_COVER, 0);
-    }
+    if (hooks_.indicator_place) indicator_.Move(hooks_.indicator_place());
+    indicator_.Tick(now_ms);
     int dx = 0, dy = 0;
     PixelShift(now_ms - start_ms_, &dx, &dy);
     if (dx != shift_x_ || dy != shift_y_) {
@@ -454,7 +422,8 @@ ChipoSettings::DebugInfo ChipoSettings::Debug() const {
     d.brightness = brightness_;
     d.dimmed = dimmed_;
     d.dim_percent = dim_percent_;
-    d.indicator_visible = indicator_visible_;
+    d.indicator = indicator_.Debug();
+    d.indicator_visible = d.indicator.shown;
     d.battery_state = battery_.state;
     d.shift_x = shift_x_;
     d.shift_y = shift_y_;
