@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "chipo_fonts.h"
 #include "chipo_weather_config.h"
 
 #ifdef ESP_PLATFORM
@@ -27,19 +28,7 @@ struct ChipoWeather::Shared {
 ChipoWeather::ChipoWeather() = default;
 ChipoWeather::~ChipoWeather() { Stop(); }
 
-static WeatherFonts DefaultFonts() {
-#if LV_FONT_MONTSERRAT_20
-    const lv_font_t* small = &lv_font_montserrat_20;
-#else
-    const lv_font_t* small = LV_FONT_DEFAULT;
-#endif
-#if LV_FONT_MONTSERRAT_24
-    const lv_font_t* medium = &lv_font_montserrat_24;
-#else
-    const lv_font_t* medium = LV_FONT_DEFAULT;
-#endif
-    return {small, medium};
-}
+static WeatherFonts DefaultFonts() { return {&chipo_font_36, &chipo_font_36}; }
 
 bool ChipoWeather::Start(lv_obj_t* parent, Fetcher fetcher, const WeatherFonts* fonts) {
     if (running_) return true;
@@ -205,7 +194,7 @@ void ChipoWeather::Step(uint32_t now_ms) {
                 view_.Render(cache_);
                 hide_at_ms_ = now_ms + CHIPO_WEATHER_SHOW_MS;
             } else if (!have_cache_) {
-                view_.RenderStatus("Sin conexion", "No pude obtener el clima");
+                view_.RenderStatus("Sin conexión", "No pude obtener el clima. Toca para cerrar.");
                 hide_at_ms_ = now_ms + kErrorShowMs;
             } else {
                 hide_at_ms_ = now_ms + CHIPO_WEATHER_SHOW_MS;  // refresh failed: keep the old data on screen
@@ -216,7 +205,7 @@ void ChipoWeather::Step(uint32_t now_ms) {
         // The worker is stuck (its own timeout should have fired first). Do not leave a spinner forever.
         loading_ = false;
         if (view_.IsVisible() && !have_cache_) {
-            view_.RenderStatus("Sin conexion", "No pude obtener el clima");
+            view_.RenderStatus("Sin conexión", "No pude obtener el clima. Toca para cerrar.");
             hide_at_ms_ = now_ms + kErrorShowMs;
             auto_hide_armed_ = true;
         }

@@ -1,5 +1,7 @@
 #include "chipo_fun.h"
 
+#include "chipo_fonts.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -56,10 +58,7 @@ void ChipoFun::Note(const char* text) { if (hooks_.notify) hooks_.notify(text); 
 bool ChipoFun::Start(lv_obj_t* parent, Hooks hooks, const char* version, const lv_font_t* font) {
     if (running_ || !parent) return running_;
     hooks_ = std::move(hooks);
-#if LV_FONT_MONTSERRAT_24
-    if (!font) font = &lv_font_montserrat_24;
-#endif
-    if (!font) font = lv_font_get_default();
+    if (!font) font = &chipo_font_36;
     int32_t w = lv_obj_get_width(parent), h = lv_obj_get_height(parent);
     if (w <= 0) w = 480;
     if (h <= 0) h = 480;

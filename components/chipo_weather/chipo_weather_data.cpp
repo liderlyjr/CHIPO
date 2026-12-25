@@ -1,5 +1,6 @@
 #include "chipo_weather.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -270,7 +271,7 @@ bool ParseOpenMeteo(const char* json, const char* city, int hour_step, WeatherDa
     if (!ReadNumAt(d_max, 0, &hi0) || !ReadNumAt(d_min, 0, &lo0)) return false;
     d.hi = Round16(hi0);
     d.lo = Round16(lo0);
-    static const char* kDays[] = {"Dom", "Lun", "Mar", "Mie", "Jue", "Vie", "Sab"};
+    static const char* kDays[] = {"Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"};
     for (int i = 0; i < kWeatherDays; ++i) {
         double hi, lo, wc;
         char date[16];
@@ -307,9 +308,9 @@ bool ParseOpenMeteo(const char* json, const char* city, int hour_step, WeatherDa
             !ReadStr(Element(h_time, j), stamp, sizeof stamp))
             break;
         WeatherHour& h = d.hours[d.hour_count++];
-        const int hr = HourOf(stamp);
+        const int hr = std::clamp(HourOf(stamp), 0, 23);
         if (i == 0) std::snprintf(h.label, sizeof h.label, "Ahora");
-        else std::snprintf(h.label, sizeof h.label, "%dh", hr < 0 ? 0 : (hr > 23 ? 23 : hr));
+        else std::snprintf(h.label, sizeof h.label, "%d%s", hr % 12 == 0 ? 12 : hr % 12, hr >= 12 ? "PM" : "AM");
         h.temp = Round16(t);
         h.kind = WeatherKindFromWmo(static_cast<int>(wc));
         h.is_day = dayflag != 0;

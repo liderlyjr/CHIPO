@@ -96,14 +96,14 @@ int main() {
         CHECK(d.hour_count == kWeatherHours, "hours %d", d.hour_count);
         CHECK(std::strcmp(d.hours[0].label, "Ahora") == 0 && d.hours[0].temp == 13 && d.hours[0].is_day,
               "first hour '%s' %d", d.hours[0].label, d.hours[0].temp);  // 15h -> 12.5 -> 13
-        CHECK(std::strcmp(d.hours[1].label, "17h") == 0 && d.hours[1].temp == 15, "second hour '%s'", d.hours[1].label);
-        CHECK(std::strcmp(d.hours[3].label, "21h") == 0 && d.hours[3].kind == WeatherKind::Rain && !d.hours[3].is_day,
+        CHECK(std::strcmp(d.hours[1].label, "5PM") == 0 && d.hours[1].temp == 15, "second hour '%s'", d.hours[1].label);
+        CHECK(std::strcmp(d.hours[3].label, "9PM") == 0 && d.hours[3].kind == WeatherKind::Rain && !d.hours[3].is_day,
               "21h should be rain at night: '%s'", d.hours[3].label);
-        CHECK(std::strcmp(d.hours[4].label, "23h") == 0, "last hour '%s'", d.hours[4].label);
+        CHECK(std::strcmp(d.hours[4].label, "11PM") == 0, "last hour '%s'", d.hours[4].label);
         CHECK(d.day_count == 3, "days %d", d.day_count);
         CHECK(std::strcmp(d.days[0].name, "Jue") == 0 && d.days[0].hi == 13 && d.days[0].lo == 6 &&
               d.days[0].kind == WeatherKind::Rain, "day0 %s %d/%d", d.days[0].name, d.days[0].hi, d.days[0].lo);
-        CHECK(std::strcmp(d.days[2].name, "Sab") == 0 && d.days[2].hi == 0 && d.days[2].lo == -5 &&
+        CHECK(std::strcmp(d.days[2].name, "Sáb") == 0 && d.days[2].hi == 0 && d.days[2].lo == -5 &&
               d.days[2].kind == WeatherKind::Thunder, "day2 %s %d/%d", d.days[2].name, d.days[2].hi, d.days[2].lo);
     }
 

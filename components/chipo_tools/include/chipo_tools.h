@@ -206,6 +206,9 @@ private:
     int32_t edge_dy_ = 0;
     lv_obj_t* menu_ = nullptr;
     lv_obj_t* menu_page_[kMenuMaxPages] = {nullptr, nullptr, nullptr};
+    lv_timer_t* reveal_timer_ = nullptr;  // the tiles of the first page come in one after another
+    int revealed_ = 0;
+    void StopReveal();
     lv_obj_t* menu_dot_[kMenuMaxPages] = {nullptr, nullptr, nullptr};
     int menu_cur_ = 0;
     float bubble_x_ = 0, bubble_y_ = 0;

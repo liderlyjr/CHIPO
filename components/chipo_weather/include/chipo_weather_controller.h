@@ -25,7 +25,7 @@ public:
     ChipoWeather& operator=(const ChipoWeather&) = delete;
 
     // `fetcher` defaults to the Open-Meteo client when built for the ESP32. `fonts` defaults to
-    // Montserrat 20/24 when compiled in (else LVGL's default font).
+    // the CHIPO typeface.
     bool Start(lv_obj_t* parent, Fetcher fetcher = nullptr, const WeatherFonts* fonts = nullptr);
     void Stop();
 

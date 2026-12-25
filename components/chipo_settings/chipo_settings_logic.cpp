@@ -25,10 +25,10 @@ BatteryView ClassifyBattery(bool valid, int level, bool charging, bool dischargi
         std::snprintf(buf, sizeof(buf), "%d %%  cargando", level);
     } else if (level <= 5) {
         v.state = BatteryState::Critical;
-        std::snprintf(buf, sizeof(buf), "%d %%  casi sin bateria", level);
+        std::snprintf(buf, sizeof(buf), "%d %%  casi vacía", level);
     } else if (level <= 15) {
         v.state = BatteryState::Low;
-        std::snprintf(buf, sizeof(buf), "%d %%  bateria baja", level);
+        std::snprintf(buf, sizeof(buf), "%d %%  baja", level);
     } else {
         v.state = BatteryState::Normal;
         std::snprintf(buf, sizeof(buf), discharging ? "%d %%" : "%d %%  con corriente", level);

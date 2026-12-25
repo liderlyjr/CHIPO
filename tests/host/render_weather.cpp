@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "chipo_fonts.h"
 #include "chipo_weather_view.h"
 
 static uint32_t g_now = 1000;
@@ -39,7 +40,7 @@ int main(int argc, char** argv) {
     lv_display_set_buffers(d, buf.data(), nullptr, buf.size(), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d, Flush);
     ChipoWeatherView view;
-    view.Create(lv_screen_active(), WeatherFonts{&lv_font_montserrat_20, &lv_font_montserrat_24});
+    view.Create(lv_screen_active(), WeatherFonts{&chipo_font_36, &chipo_font_36});
     struct Case { const char* name; WeatherKind kind; bool day; int temp; };
     const Case cases[] = {{"clear_day", WeatherKind::Clear, true, 27}, {"partly_day", WeatherKind::PartlyCloudy, true, 21},
                           {"rain", WeatherKind::Rain, true, 14}, {"thunder", WeatherKind::Thunder, false, 18},
@@ -52,13 +53,13 @@ int main(int argc, char** argv) {
         w.kind = c.kind; w.is_day = c.day;
         w.hour_count = kWeatherHours;
         for (int i = 0; i < kWeatherHours; ++i) {
-            std::snprintf(w.hours[i].label, sizeof w.hours[i].label, i ? "%dh" : "Ahora", 17 + 2 * i);
+            std::snprintf(w.hours[i].label, sizeof w.hours[i].label, i == 0 ? "Ahora" : i == 4 ? "1AM" : "%dPM", 5 + 2 * i);
             w.hours[i].temp = static_cast<int16_t>(c.temp - i);
             w.hours[i].kind = i % 2 ? WeatherKind::Cloudy : c.kind;
             w.hours[i].is_day = c.day;
         }
         w.day_count = kWeatherDays;
-        const char* names[] = {"Vie", "Sab", "Dom"};
+        const char* names[] = {"Vie", "Sáb", "Dom"};
         const WeatherKind ks[] = {WeatherKind::Clear, WeatherKind::Rain, WeatherKind::PartlyCloudy};
         for (int i = 0; i < kWeatherDays; ++i) {
             std::strcpy(w.days[i].name, names[i]);
@@ -66,8 +67,7 @@ int main(int argc, char** argv) {
         }
         view.Render(w);
         view.Show();
-        g_now += 2000;
-        lv_timer_handler();
+        for (int i = 0; i < 30; ++i) { g_now += 50; lv_timer_handler(); }
         lv_refr_now(nullptr);
         Save(out + "/" + c.name + ".ppm");
     }

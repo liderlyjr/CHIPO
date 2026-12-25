@@ -421,8 +421,9 @@ private:
     bool costume_manual_ = false;
     uint32_t next_date_check_ms_ = 0;
     // Hat: dome, band, tip, pompom. Moustache: two curls.
-    static constexpr int kHatPieces = 4;
-    static constexpr int kMoustachePieces = 2;
+    static constexpr int kHatPieces = 2;  // hat, pompom
+    static constexpr int kMoustachePieces = 1;
+    int hat_x_ = 0, hat_y_ = 0;  // the pompom
     lv_obj_t* hat_[kHatPieces] = {};
     lv_obj_t* moustache_[kMoustachePieces] = {};
     int hat_bob_applied_ = -9999;

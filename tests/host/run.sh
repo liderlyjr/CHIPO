@@ -83,6 +83,7 @@ find "$LVGL_DIR/src/libs/bin_decoder" "$LVGL_DIR/src/draw/convert" -name '*.c' 2
 sort -u "$OUT/sources.txt" -o "$OUT/sources.txt"
 JOBS="$(nproc 2>/dev/null || echo 2)"
 for f in components/chipo_fonts/*.c; do gcc -w -O1 $LVFLAGS -c "$f" -o "$OUT/obj/$(basename "$f" .c).o"; done
+g++ -std=gnu++23 -w -O1 $SAN $LVFLAGS -c components/chipo_fonts/chipo_pixel.cpp -o "$OUT/obj/chipo_pixel.o"
 xargs -a "$OUT/sources.txt" -P "$JOBS" -I{} sh -c 'gcc -w -O1 '"$SAN"' '"$LVFLAGS"' -c "$1" -o "'"$OUT"'/obj/$(echo "$1" | md5sum | cut -c1-12).o"' _ {}
 g++ -std=gnu++23 -O1 -g $SAN -DCHIPO_DEBUG_TILT_LOG=0 -DCHIPO_FACE_PIXEL=0 -DCHIPO_SLEEP_AFTER_MS=120000 $LVFLAGS -Itests/host/stub $INC -w \
     tests/host/test_face.cpp components/chipo_face/chipo_face.cpp components/chipo_face/chipo_fx.cpp components/chipo_face/chipo_fx_logic.cpp components/chipo_face/chipo_audio_level.cpp components/chipo_face/chipo_tilt.cpp \

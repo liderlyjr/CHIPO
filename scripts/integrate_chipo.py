@@ -343,10 +343,11 @@ replace_once(
         }
     }
 
-    // CHIPO weather screen: opens on a voice question or a tap, drawn above the face.
+    // CHIPO weather screen: opens on a voice question or a tap, drawn above the face. It also feeds the temperature
+    // under the face, so it runs in the lite profile too.
     {
         DisplayLockGuard lock(display);
-        if (lock && !CHIPO_LITE) {
+        if (lock) {
             chipo_weather_ = std::make_unique<ChipoWeather>();
             if (!chipo_weather_->Start(lv_screen_active())) {
                 chipo_weather_.reset();
@@ -1034,7 +1035,7 @@ replace_once(
             hooks.shake_other = [this](uint32_t now_ms) { return chipo_fun_ && chipo_fun_->OnShake(now_ms); };
             // Do not retain a raw font pointer borrowed from the active Theme: SetTheme() may
             // replace/destroy it while CHIPO TOOLS labels still reference it. The component uses
-            // its built-in Montserrat font and folds accents when no long-lived custom font is supplied.
+            // its own CHIPO typeface when no long-lived custom font is supplied.
             hooks.load_flag = [](const char* key, bool def) {
                 Settings settings("chipo", false);
                 return settings.GetBool(key, def);
@@ -1149,7 +1150,11 @@ replace_once(
                 ESP_LOGE(TAG, "Failed to initialize CHIPO Settings");
             } else if (chipo_weather_) {
                 // The weather opens on a tap anywhere except on the face (which reacts) and over other screens.
-                chipo_weather_->SetTapBlocker([this](int y) { return chipo_settings_ && chipo_settings_->BlocksWeatherTap(y); });
+                // Lite profile: only a tap on the temperature, at the bottom of the screen.
+                chipo_weather_->SetTapBlocker([this](int y) {
+                    if (CHIPO_LITE && (y < 410 || GetDeviceState() != kDeviceStateIdle || !chipo_weather_->Latest(nullptr, 3u * 60u * 60u * 1000u))) return true;
+                    return chipo_settings_ && chipo_settings_->BlocksWeatherTap(y);
+                });
             }
             // CHIPO keeps the board awake. XiaoZhi's power-save timer (2.16 board code) dims the screen after 60 s and
             // POWERS THE BOARD OFF after 5 min without a conversation; a timer, a pomodoro, an alarm, a reminder or the
@@ -1475,10 +1480,6 @@ settings = [
     'CONFIG_CUSTOM_WAKE_WORD="cheepo"',
     'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="Chipo"',
     "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=20",
-    # Fonts for the weather screen (LVGL built-in Montserrat, ASCII).
-    "CONFIG_LV_FONT_MONTSERRAT_20=y",
-    "CONFIG_LV_FONT_MONTSERRAT_24=y",
-    "CONFIG_LV_FONT_MONTSERRAT_32=y",  # time and temperature strip, level, 8-ball
     "CONFIG_LV_USE_CANVAS=y",          # drawing canvas
 ]
 # Settings that CHIPO sets with a value: drop any older line of the same key so the new value is the only one

@@ -9,6 +9,6 @@ endif()
 idf_component_register(
     SRCS ${CHIPO_WEATHER_SRCS}
     INCLUDE_DIRS "include"
-    REQUIRES lvgl log
+    REQUIRES chipo_fonts lvgl log
     PRIV_REQUIRES esp_http_client esp-tls
 )
