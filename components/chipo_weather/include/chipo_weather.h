@@ -16,7 +16,7 @@ constexpr int kWeatherHours = 5;
 constexpr int kWeatherDays = 3;
 
 struct WeatherHour {
-    char label[8];  // "Ahora", "17h"
+    char label[8];  // "Ahora", "5PM"
     int16_t temp;
     WeatherKind kind;
     bool is_day;

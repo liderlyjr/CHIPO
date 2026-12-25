@@ -1,4 +1,6 @@
 #include "chipo_face.h"
+
+#include "chipo_pixel.h"
 #include "chipo_features.h"
 
 #include <algorithm>
@@ -2487,39 +2489,22 @@ void ChipoFace::EmitStateFx(State shown, Mood mood, uint32_t now_ms) {
 }
 
 void ChipoFace::CreateCostumes() {
-    auto flat = [](lv_obj_t* o, uint32_t color, int radius) {
-        lv_obj_remove_style_all(o);
-        lv_obj_set_style_bg_color(o, lv_color_hex(color), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_radius(o, radius, LV_PART_MAIN);
-        MakeInert(o);
+    // Pixel art inside the 300 x 220 face canvas; the blocks are as big as the steps of the eyes allow.
+    const int cell = std::max(2, S(5));
+    auto add = [this](const char* name, int c, int x, int y, uint32_t tint) {
+        lv_obj_t* o = ChipoSpriteCreate(root_, ChipoFindSprite(name), c, tint);
+        if (!o) return o;
+        lv_obj_set_pos(o, x, y);
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        return o;
     };
-    for (auto& o : hat_) o = lv_obj_create(root_);
-    for (auto& o : moustache_) o = lv_obj_create(root_);
-    // Santa hat above the eyes (inside the 300 x 220 face canvas).
-    if (hat_[0]) { flat(hat_[0], 0xE0262B, 40); lv_obj_set_size(hat_[0], S(130), S(36)); lv_obj_set_pos(hat_[0], S(85), S(2)); }
-    if (hat_[1]) { flat(hat_[1], 0xF4F4F4, 9); lv_obj_set_size(hat_[1], S(146), S(18)); lv_obj_set_pos(hat_[1], S(77), S(30)); }
-    if (hat_[2]) {
-        flat(hat_[2], 0xE0262B, 11);
-        lv_obj_set_size(hat_[2], S(52), S(22));
-        lv_obj_set_pos(hat_[2], S(176), S(8));
-        lv_obj_set_style_transform_pivot_x(hat_[2], S(26), LV_PART_MAIN);
-        lv_obj_set_style_transform_pivot_y(hat_[2], S(11), LV_PART_MAIN);
-        lv_obj_set_style_transform_rotation(hat_[2], 200, LV_PART_MAIN);
-    }
-    if (hat_[3]) { flat(hat_[3], 0xF4F4F4, LV_RADIUS_CIRCLE); lv_obj_set_size(hat_[3], S(26), S(26)); lv_obj_set_pos(hat_[3], S(218), S(16)); }
-    // Moustache between the eyes and the mouth: two curls turned a little.
-    for (int i = 0; i < kMoustachePieces; ++i) {
-        lv_obj_t* o = moustache_[i];
-        if (!o) continue;
-        flat(o, 0xC98A4B, 10);
-        lv_obj_set_size(o, S(60), S(20));
-        lv_obj_set_pos(o, S(i == 0 ? 90 : 150), S(132));
-        lv_obj_set_style_transform_pivot_x(o, S(30), LV_PART_MAIN);
-        lv_obj_set_style_transform_pivot_y(o, S(10), LV_PART_MAIN);
-        lv_obj_set_style_transform_rotation(o, i == 0 ? 120 : -120, LV_PART_MAIN);  // tips curl up
-    }
+    const int brim = S(48);  // where the hat ends, above the eyes
+    hat_x_ = S(77) + 22 * cell;
+    hat_y_ = brim - 5 * cell;
+    hat_[0] = add("santa", cell, S(77), brim - 9 * cell, 0);
+    hat_[1] = add("pompom", cell, hat_x_, hat_y_, 0);
+    const int hair = std::max(2, S(4));
+    moustache_[0] = add("moustache", hair, S(150) - 10 * hair, S(128), 0xC98A4B);
     hat_shown_ = moustache_shown_ = false;
     hat_bob_applied_ = -9999;
 }
@@ -2550,11 +2535,11 @@ void ChipoFace::UpdateCostumes(uint32_t now_ms) {
         }
         moustache_shown_ = want_moustache;
     }
-    if (hat_shown_ && hat_[3]) {  // the pompom bobs
-        const int bob = Round16(2.0f * std::sin(static_cast<float>(now_ms) * 0.004f));
+    if (hat_shown_ && hat_[1]) {  // the pompom bobs
+        const int bob = 2 * Round16(2.0f * std::sin(static_cast<float>(now_ms) * 0.0025f));  // steps of 2 px
         if (bob != hat_bob_applied_) {
             hat_bob_applied_ = bob;
-            lv_obj_set_pos(hat_[3], S(218), S(16) + Round16(bob * fs_));
+            lv_obj_set_pos(hat_[1], hat_x_, hat_y_ + bob);
         }
     }
 }

@@ -223,6 +223,8 @@ void ChipoSettings::Refresh() {
     std::snprintf(buf, sizeof(buf), "%d %%", brightness_);
     SetText(val_bri_, buf);
     SetText(info_bat_, (std::string("Batería  ") + battery_.text).c_str());
+    const lv_color_t bat = lv_color_hex(battery_.state == BatteryState::Critical ? kRed : battery_.state == BatteryState::Low ? kAmber : kGreen);
+    if (!lv_color_eq(lv_obj_get_style_text_color(info_bat_, LV_PART_MAIN), bat)) lv_obj_set_style_text_color(info_bat_, bat, 0);
     WifiView wv;
     if (hooks_.wifi) hooks_.wifi(&wv);
     SetText(info_wifi_, ("Wi-Fi  " + WifiText(wv)).c_str());

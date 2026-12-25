@@ -6,7 +6,7 @@
 #include "lvgl.h"
 
 /**
- * Draws FxEngine particles with a few flat LVGL shapes each (no shadows, no images, no PSRAM use).
+ * Draws FxEngine particles as pixel-art pictures (flat blocks: no shadows, images or rotation).
  * A full-screen transparent layer above the face. Call from the LVGL task.
  */
 class ChipoFx {
@@ -19,13 +19,10 @@ public:
     int visible_slots() const;  // for tests
 
 private:
-    static constexpr int kPieces = 3;
     struct Slot {
-        lv_obj_t* piece[kPieces] = {};
+        lv_obj_t* obj = nullptr;
         bool shown = false;
-        FxKind kind = FxKind::Heart;
-        int x = -9999, y = -9999, size = -1, alpha = -1;
-        uint32_t rgb = 0xFFFFFFFF;
+        int x = -9999, y = -9999;
     };
     void Hide(Slot& slot);
     void Draw(Slot& slot, const FxParticle& p, float scale, float alpha);

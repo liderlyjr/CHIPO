@@ -5,17 +5,16 @@
 *Capturas hechas en un PC con el mismo código de LVGL (los datos de las capturas son de ejemplo).
 Los colores y el brillo del AMOLED real pueden verse algo distintos.*
 
-Una pantalla de clima al estilo de las apps de móvil, dibujada encima de la cara de CHIPO:
-ciudad, temperatura grande, icono, máxima/mínima/sensación, las próximas horas y los próximos días.
-Todo son formas de LVGL (nada de imágenes ni fuentes extra): los iconos (sol, luna, nubes, lluvia, nieve,
-niebla, tormenta) y los números grandes se dibujan por código. El fondo cambia según el tiempo y si es de día o de noche.
+Una pantalla de clima en el estilo de bloques de CHIPO, dibujada encima de la cara: ciudad, temperatura grande, dibujo
+que se mueve, máxima/mínima/sensación, las próximas horas y los próximos días. Fondo negro y solo rectángulos
+(`chipo_fonts/chipo_pixel.h`; los dibujos salen de `scripts/gen_icons.py`).
 
 ## Cómo se abre
 
 | Cómo | Qué pasa |
 |---|---|
 | **Voz** | Cuando XiaoZhi reconoce lo que dices (`stt`) y suena a pregunta de clima ("¿qué tiempo hace?", "¿va a llover mañana?", "dime la temperatura"…), la pantalla se abre sola mientras el servidor contesta **por voz**. |
-| **Toque** | Un toque en cualquier sitio de la pantalla la abre; otro toque la cierra. |
+| **Toque** | Un toque en la temperatura (abajo) la abre; otro toque la cierra. En el perfil completo (`CHIPO_LITE 0`) vale cualquier sitio fuera de la cara. |
 
 Se cierra sola a los 20 s (`CHIPO_WEATHER_SHOW_MS`) y la cara sigue funcionando por debajo.
 La voz sigue siendo la del servidor de XiaoZhi: esta pantalla solo **muestra** el clima, no lo dice ella.
@@ -38,13 +37,11 @@ podría. Añadir o quitar palabras es editar esa lista.
 - No hay claves ni contraseñas en el código.
 
 La descarga se hace en una tarea aparte (no en la del LVGL), con HTTPS y comprobación de certificados, y con un tiempo
-máximo (`CHIPO_WEATHER_FETCH_TIMEOUT_MS`). Si no hay Wi-Fi o falla, muestra "Sin conexion" unos segundos y se cierra.
+máximo (`CHIPO_WEATHER_FETCH_TIMEOUT_MS`). Si no hay Wi-Fi o falla, muestra "Sin conexión" unos segundos y se cierra.
 
-## Texto sin tildes
+## Texto
 
-El texto está en español **sin tildes** ("Sens.", "Sin conexion", "Mie"): las fuentes Montserrat que trae LVGL no tienen
-acentos. Los nombres de ciudad también se pasan a ASCII ("Málaga" → "Malaga"). El script de integración activa
-`CONFIG_LV_FONT_MONTSERRAT_20` y `_24` (unos pocos KB de flash).
+Usa la letra de CHIPO, que tiene tildes. Los nombres de ciudad se pasan a ASCII ("Málaga" → "Malaga").
 
 ## Archivos
 
@@ -70,7 +67,7 @@ cierre automático, caché, datos viejos, fallo de red y parada limpia.
 - **No se ha probado en la placa.** Ni el aspecto real en el AMOLED, ni que el toque llegue (el táctil lo gestiona el
   perfil de XiaoZhi), ni que la descarga funcione desde tu red.
 - **Open-Meteo e ipapi.co no se han podido llamar desde el entorno de desarrollo:** el formato de las respuestas se
-  ha tomado de su documentación y de ejemplos públicos. Si cambian algún campo, la pantalla mostrará "Sin conexion"
+  ha tomado de su documentación y de ejemplos públicos. Si cambian algún campo, la pantalla mostrará "Sin conexión"
   y el registro serie dirá `unexpected forecast answer`.
 - Los archivos que solo se compilan para el ESP32 (`chipo_weather_client.cpp` y la parte de tareas del controlador) se
   han comprobado solo con cabeceras de prueba; la compilación real la hace GitHub Actions.

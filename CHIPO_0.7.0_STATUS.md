@@ -142,3 +142,11 @@
 - Con el gorro de Navidad baja debajo de la cara; mientras habla se esconde para no tapar los subtítulos.
 - Igual que antes, solo se ve cargando o con batería baja.
 - **Sin probar en la placa.**
+
+## 0.7.34 — todo en bloques, el clima vuelve y más fluidez
+- **Temperatura**: no salía porque el perfil ligero (0.7.11) no arrancaba el módulo del clima. El reintento de la 0.7.32 no podía arreglarlo. Ahora arranca siempre.
+- Pantalla del clima nueva: fondo negro, números y dibujos en bloques que se mueven, horas en AM / PM, tildes. Se abre por voz o tocando la temperatura.
+- En pixel art: iconos de los menús, gorro de Navidad, bigote, corazones, chispas, lágrimas, «zzz» y la bola de gravedad.
+- Fluidez (medido en un PC, 0.7.33 -> 0.7.34): chispas 4,10 -> 0,13 Mpx/s repintados; corazones 25 -> 3,4 ms de CPU por segundo; abrir el clima 9,1 -> 0,5. Ya nada gira capas ni funde la pantalla entera. Los menús entran bloque a bloque.
+- Los dibujos se guardan como texto (unos 20 KB) en vez de imágenes de 6,4 KB cada una, y se quitan tres fuentes Montserrat.
+- **Sin probar en la placa**: la descarga del clima junto al resto (memoria interna) y la fluidez real.

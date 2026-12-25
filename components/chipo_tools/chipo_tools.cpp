@@ -1,6 +1,6 @@
 #include "chipo_tools.h"
 #include "chipo_fonts.h"
-#include "chipo_icons.h"
+#include "chipo_pixel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -309,7 +309,7 @@ void ChipoTools::Build(int w, int h) {
     gravity_ball_track_ = Circle(gravity_ball_, 2 * (side / 2 - kGravityMargin) + 52, 0x000000, LV_OPA_TRANSP, kLine, 4, LV_OPA_COVER);
     lv_obj_align(gravity_ball_track_, LV_ALIGN_CENTER, 0, 0);
     // Flat colour, no gradient or shadow: the ball moves on every frame.
-    gravity_ball_dot_ = Circle(gravity_ball_, 44, kPink, LV_OPA_COVER, kPink, 0, LV_OPA_COVER);
+    gravity_ball_dot_ = Block(gravity_ball_, 44, 44, kPink, kBlockRadius);
     lv_obj_align(gravity_ball_dot_, LV_ALIGN_CENTER, 0, 0);
     Show(gravity_ball_, false);
 
@@ -441,6 +441,7 @@ void ChipoTools::Close() {
     if (canvas_px_) { FreePixels(canvas_px_); canvas_px_ = nullptr; }
     if (horizon_canvas_) { lv_obj_delete(horizon_canvas_); horizon_canvas_ = nullptr; }
     if (horizon_px_) { FreePixels(horizon_px_); horizon_px_ = nullptr; }
+    StopReveal();
     if (menu_) {
         lv_obj_delete(menu_);
         menu_ = nullptr;
@@ -814,17 +815,12 @@ void ChipoTools::BuildMenu() {
             for (lv_event_code_t code : {LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_CLICKED})
                 lv_obj_add_event_cb(b, MenuTileEvent, code, this);
             lv_obj_set_user_data(b, reinterpret_cast<void*>(static_cast<intptr_t>(idx)));
-            // App icon: an alpha-only picture recoloured with the app colour (zoomed to roughly half the tile).
-            const char* icon_id = items[idx].id;
-            lv_obj_t* img = lv_image_create(b);
-            lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
-            if (const lv_image_dsc_t* dsc = ChipoIcon(icon_id)) {
-                lv_image_set_src(img, dsc);
-                lv_image_set_scale(img, tile_h * 256 / 2 / 80);  // 256 = 100 %
-                lv_obj_set_style_image_recolor(img, lv_color_hex(items[idx].color), 0);
-                lv_obj_set_style_image_recolor_opa(img, LV_OPA_COVER, 0);
+            // App icon: pixel art, about half the tile high.
+            const char* icon_id = std::strcmp(items[idx].id, "weather") == 0 ? "partly_a" : items[idx].id;
+            if (const ChipoSprite* sprite = ChipoFindSprite(icon_id)) {
+                lv_obj_t* img = ChipoSpriteCreate(b, sprite, std::max(2, tile_h / 2 / 16), items[idx].color);
+                lv_obj_align(img, LV_ALIGN_CENTER, 0, -tile_h / 8);
             }
-            lv_obj_align(img, LV_ALIGN_CENTER, 0, -tile_h / 8);
             lv_obj_t* l = Label(b, font_mid_, kPaleLilac);
             lv_label_set_text(l, items[idx].label);
             lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -tile_h / 20);
@@ -839,6 +835,23 @@ void ChipoTools::BuildMenu() {
         lv_obj_align(menu_dot_[p], LV_ALIGN_BOTTOM_MID, static_cast<int>((p - (menu_pages_ - 1) / 2.0f) * 28), -14);
     }
     menu_cur_ = 0;
+    // One tile per step: the screen is painted in small pieces instead of a single big one.
+    StopReveal();
+    revealed_ = 0;
+    reveal_timer_ = lv_timer_create([](lv_timer_t* t) {
+        auto* self = static_cast<ChipoTools*>(lv_timer_get_user_data(t));
+        lv_obj_t* page = self->menu_page_[0];
+        if (lv_obj_t* tile = page ? lv_obj_get_child(page, self->revealed_) : nullptr) Show(tile, true);
+        if (!page || ++self->revealed_ >= static_cast<int>(lv_obj_get_child_count(page))) self->StopReveal();
+    }, 25, this);
+    if (reveal_timer_ && menu_page_[0]) {
+        for (int i = 0; i < static_cast<int>(lv_obj_get_child_count(menu_page_[0])); ++i) Show(lv_obj_get_child(menu_page_[0], i), false);
+    }
+}
+
+void ChipoTools::StopReveal() {
+    if (reveal_timer_) lv_timer_delete(reveal_timer_);
+    reveal_timer_ = nullptr;
 }
 
 void ChipoTools::MenuSetPage(int page) {

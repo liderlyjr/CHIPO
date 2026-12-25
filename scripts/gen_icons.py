@@ -1,230 +1,534 @@
 #!/usr/bin/env python3
-"""Generates components/chipo_tools/chipo_icons.cpp: one 80x80 A8 (alpha-only) icon per CHIPO app.
-LVGL recolours them with the app colour, so a single image serves any theme. Run: python3 scripts/gen_icons.py"""
-import math
+"""Generates components/chipo_fonts/chipo_sprites.inc: every CHIPO picture as pixel art (text rows, one letter per block).
+Letters: '.' nothing, 'X' the colour given when drawing, 'x' the same darker, others are fixed colours (chipo_pixel.cpp).
+Run: python3 scripts/gen_icons.py [preview.png]"""
+import sys
 from pathlib import Path
-from PIL import Image, ImageDraw
 
-S, N = 4, 80          # supersampling factor and final size
-W = N * S
-OUT = Path(__file__).resolve().parent.parent / "components" / "chipo_tools" / "chipo_icons.cpp"
+OUT = Path(__file__).resolve().parent.parent / "components" / "chipo_fonts" / "chipo_sprites.inc"
+S = {}
 
-def new():
-    im = Image.new("L", (W, W), 0)
-    return im, ImageDraw.Draw(im)
+def art(name, text):
+    rows = [r for r in text.strip("\n").split("\n")]
+    w = max(map(len, rows))
+    S[name] = [r.ljust(w, ".") for r in rows]
 
-def p(v):  # 0..80 coordinates -> supersampled pixels
-    return v * S
+def over(base, *marks):
+    """Copy of a sprite with blocks changed: (x, y, w, h, letter)."""
+    g = [list(r) for r in base]
+    for x, y, w, h, c in marks:
+        for j in range(y, y + h):
+            for i in range(x, x + w):
+                g[j][i] = c
+    return "\n".join("".join(r) for r in g)
 
-def circle(d, cx, cy, r, fill=255, width=0):
-    box = [p(cx - r), p(cy - r), p(cx + r), p(cy + r)]
-    if width:
-        d.ellipse(box, outline=fill, width=p(width))
-    else:
-        d.ellipse(box, fill=fill)
+RING = """
+.....XXXXXX.....
+...XXXXXXXXXX...
+..XXX......XXX..
+.XXX........XXX.
+.XX..........XX.
+XXX..........XXX
+XX............XX
+XX............XX
+XX............XX
+XX............XX
+XXX..........XXX
+.XX..........XX.
+.XXX........XXX.
+..XXX......XXX..
+...XXXXXXXXXX...
+.....XXXXXX.....
+""".strip("\n").split("\n")
 
-def line(d, pts, w=5):
-    d.line([(p(x), p(y)) for x, y in pts], fill=255, width=p(w), joint="curve")
-    for x, y in (pts[0], pts[-1]):
-        circle(d, x, y, w / 2)
+# ---- menu icons (16 x 16) ----
+art("clock", over(RING, (7, 4, 2, 5, "w"), (9, 7, 3, 2, "w")))
+art("drive", over(RING, (7, 2, 2, 5, "X"), (6, 6, 4, 4, "w"), (3, 9, 3, 2, "X"), (10, 9, 3, 2, "X")))
+art("gravity", over(RING, (4, 8, 4, 4, "w"), (9, 5, 1, 1, "x"), (10, 4, 1, 1, "x"), (11, 3, 1, 1, "x")))
+art("horizon", over(RING, (3, 8, 10, 1, "w"), (2, 9, 12, 1, "x"), (3, 10, 10, 1, "x"), (3, 11, 10, 1, "x"), (4, 12, 8, 1, "x"), (5, 13, 6, 1, "x"), (7, 5, 2, 2, "w")))
+art("level", """
+................
+................
+................
+................
+.XXXXXXXXXXXXXX.
+XXXXXXXXXXXXXXXX
+XX...x....x...XX
+XX...x.ww.x...XX
+XX...xwwwwx...XX
+XX...x.ww.x...XX
+XXXXXXXXXXXXXXXX
+.XXXXXXXXXXXXXX.
+................
+................
+................
+................
+""")
+art("canvas", """
+............ww..
+...........wwww.
+..........XXwwww
+.........XXXXww.
+........XXXXXX..
+.......XXXXXx...
+......XXXXXx....
+.....XXXXXx.....
+....XXXXXx......
+...XXXXXx.......
+..XXXXXx........
+..wXXXx.........
+.wwwXx..........
+.www............
+................
+xxxxxxxxxx......
+""")
+art("pomodoro", """
+.......G........
+......GG..GG....
+..GGG.GG.GGG....
+...GGGGGGGG.....
+...XXGGGGXXX....
+..XXXXGGXXXXX...
+.XXwXXXXXXXXXX..
+.XwwXXXXXXXXXX..
+.XwXXXXXXXXXXx..
+.XXXXXXXXXXXXx..
+.XXXXXXXXXXXXx..
+.XXXXXXXXXXXxx..
+..XXXXXXXXXxx...
+...XXXXXXxxx....
+.....xxxxx......
+................
+""")
+art("timer", """
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+...X........X...
+...X........X...
+...XwwwwwwwwX...
+....XwwwwwwX....
+.....XwwwwX.....
+......XwwX......
+......X.wX......
+.....X..w.X.....
+....X...w..X....
+...X....w...X...
+...X..wwww..X...
+...XwwwwwwwwX...
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+""")
+art("stopwatch", """
+......XXXX......
+......XXXX......
+.......XX....X..
+....XXXXXXX.XXX.
+...XXXXXXXXXXX..
+..XXX......XXX..
+.XXX........XXX.
+.XX......w...XX.
+.XX.....ww...XX.
+.XX....ww....XX.
+.XX....ww....XX.
+.XX..........XX.
+.XXX........XXX.
+..XXX......XXX..
+...XXXXXXXXXX...
+.....XXXXXX.....
+""")
+art("night", """
+.....XXXX.......
+...XXXXx.....w..
+..XXXXx.........
+.XXXXx.....w....
+.XXXXx....www...
+XXXXx......w....
+XXXXx...........
+XXXXx...........
+XXXXXx........x.
+XXXXXXx......xX.
+.XXXXXXxx..xxXX.
+.XXXXXXXXXXXXX..
+..XXXXXXXXXXXX..
+...XXXXXXXXXX...
+.....XXXXXX.....
+................
+""")
+art("settings", """
+......XXXX......
+......XXXX......
+..XX.XXXXXX.XX..
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+..XXXXx..xXXXX..
+.XXXXx....xXXXX.
+XXXXX......XXXXX
+XXXXX......XXXXX
+.XXXXx....xXXXX.
+..XXXXx..xXXXX..
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+..XX.XXXXXX.XX..
+......XXXX......
+......XXXX......
+""")
+art("stop", """
+................
+..XXXXXXXXXXXX..
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXwwwwwwXXXX.
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+.XXXXXXXXXXXXXX.
+..xxxxxxxxxxxx..
+................
+""")
+art("dice", """
+................
+.XXXXXXXXXXXXXX.
+XXXXXXXXXXXXXXXX
+XX............XX
+XX.ww......ww.XX
+XX.ww......ww.XX
+XX............XX
+XX.....ww.....XX
+XX.....ww.....XX
+XX............XX
+XX.ww......ww.XX
+XX.ww......ww.XX
+XX............XX
+XXXXXXXXXXXXXXXX
+.XXXXXXXXXXXXXX.
+................
+""")
+art("coin", over(RING, (7, 4, 2, 8, "w"), (5, 5, 6, 1, "w"), (5, 10, 6, 1, "w")))
+art("visualizer", """
+................
+......XX........
+......XX........
+......XX..XX....
+...XX.XX..XX....
+...XX.XX..XX....
+...XX.XX..XX....
+...XX.XX..XX.XX.
+XX.XX.XX..XX.XX.
+XX.XX.XX..XX.XX.
+XX.XX.XX..XX.XX.
+XX.XX.XX..XX.XX.
+XX.XX.XX..XX.XX.
+xx.xx.xx..xx.xx.
+................
+................
+""")
+art("aquarium", """
+................
+............w...
+...........w.w..
+............w...
+....XXXXXX......
+..XXXXXXXXX...XX
+.XXXXXXXXXXX.XXX
+.XwwXXXXXXXXXXX.
+XXwkXXXXXXXXXXx.
+XXXXXXXXXXXXXX..
+.XXXXXXXXXXXXXx.
+.XXXXXXXXXXx.XXx
+..xXXXXXXXx...xx
+....xxxxxx......
+................
+................
+""")
+art("lava", """
+......XXXX......
+.....XXXXXX.....
+.....X....X.....
+....X..ww..X....
+....X..ww..X....
+...X........X...
+...X.www....X...
+..X..www..w..X..
+..X.......w..X..
+..X...ww.....X..
+.X...wwww.....X.
+.X..wwwwwwww..X.
+.XXXXXXXXXXXXXX.
+...xxxxxxxxxx...
+..xxxxxxxxxxxx..
+................
+""")
+art("dance", """
+......XXXXXXXXXX
+......XXXXXXXXXX
+......XX......XX
+......XX......XX
+......XX......XX
+......XX......XX
+......XX......XX
+......XX......XX
+......XX......XX
+......XX...XXXXX
+...XXXXX..XXXXXX
+..XXXXXX..XXXXXX
+..XXXXXX..XXXXX.
+..XXXXX.........
+................
+................
+""")
+art("noise", """
+................
+................
+.......XX.......
+.......XX.......
+....XX.XX.......
+....XX.XX..XX...
+....XX.XX..XX...
+XX..XX.XX..XX.XX
+XX..XX.XX..XX.XX
+....XX.XX..XX...
+....XX.XX..XX...
+....XX.XX.......
+.......XX.......
+.......XX.......
+................
+................
+""")
+art("fire", """
+.......X........
+.......XX.......
+......XXX.......
+......XXXX..X...
+.....XXXXX..X...
+..X.XXXXXXXXX...
+..XXXXXyXXXXXX..
+.XXXXXyyXXXXXX..
+.XXXXyyyyXXXXXX.
+.XXXyyyyyyXXXXX.
+.XXXyywwyyyXXXX.
+.XXXyywwwyyXXXX.
+..XXyywwwyyXXX..
+..XXXyywwyyXXX..
+....XXyyyyXX....
+................
+""")
+art("lamp", """
+.....XXXXXX.....
+...XXXXXXXXXX...
+..XXwwXXXXXXXX..
+..XwwXXXXXXXXX..
+..XwXXXXXXXXXX..
+..XXXXXXXXXXXX..
+..XXXXXXXXXXXX..
+...XXXXXXXXXX...
+....XXXXXXXX....
+.....XXXXXX.....
+.....XXXXXX.....
+................
+.....gggggg.....
+.....gggggg.....
+......gggg......
+................
+""")
 
-def rrect(d, x0, y0, x1, y1, r, fill=255, width=0):
-    d.rounded_rectangle([p(x0), p(y0), p(x1), p(y1)], radius=p(r), fill=None if width else fill,
-                        outline=fill if width else None, width=p(width) if width else 0)
+# ---- weather (16 x 16, two frames each: they swap slowly) ----
+SUN = """
+.......y........
+.......y........
+..y.........y...
+...y..ooo..y....
+....oyyyyyo.....
+....yyyyyyy.....
+...oyyyyyyyo....
+yy.oyyyyyyyo.yy.
+...oyyyyyyyo....
+....yyyyyyy.....
+....oyyyyyo.....
+...y..ooo..y....
+..y.........y...
+.......y........
+.......y........
+................
+"""
+art("sun_a", SUN)
+art("sun_b", """
+................
+.......y........
+...y.......y....
+......ooo.......
+....oyyyyyo.....
+....yyyyyyy.....
+...oyyyyyyyo....
+.y.oyyyyyyyo.y..
+...oyyyyyyyo....
+....yyyyyyy.....
+....oyyyyyo.....
+......ooo.......
+...y.......y....
+.......y........
+................
+................
+""")
+MOON = """
+.....llll.......
+...lllld........
+..lllld.....w...
+.lllld..........
+.lllld..........
+lllld......w....
+lllld.....www...
+lllld......w....
+llllld.........l
+llllllld.....dl.
+.lllllllddddlll.
+.lllllllllllll..
+..lllllllllll...
+...llllllll.....
+.....llll.......
+................
+"""
+art("moon_a", MOON)
+art("moon_b", MOON.replace(".....www...", "......w....").replace("lllld......w....", "lllld...........").replace(".....w...", "....www.."))
+CLOUD = ["................",
+         "......wwww......",
+         "....wwwwwwww....",
+         "....wwwwwwwwww..",
+         "..wwwwwwwwwwww..",
+         ".wwwwwwwwwwwwwww",
+         ".wwwwwwwwwwwwwww",
+         "wwwwwwwwwwwwwwww",
+         "ggwwwwwwwwwwwwgg",
+         ".gggggggggggggg."]
+def sky(extra, shift=0, grey=False):
+    rows = ["................"] * shift + CLOUD
+    if grey:
+        rows = [r.replace("g", "k").replace("w", "g").replace("k", "d") for r in rows]
+    rows = rows + extra
+    return "\n".join((rows + ["................"] * 16)[:16])
+art("cloud_a", sky([], 3))
+art("cloud_b", sky([], 2))
+def behind(light, frame):
+    base = [list(r) for r in ("\n".join(["................"] * 5 + CLOUD + ["................"])).split("\n")]
+    for y, r in enumerate(light):
+        for x, c in enumerate(r):
+            if c != "." and base[y][x] == ".":
+                base[y][x] = c
+    return "\n".join("".join(r) for r in base)
+SMALL_SUN_A = ["...y............", "...y.yy.y.......", "....yyyy........", "yy.yyyyyy.......", "...yyyyyy.......", "...yyyyyy.......", "..y.yyyy........", ".y.............."]
+SMALL_SUN_B = ["................", "..y..yy..y......", "....yyyy........", ".y.yyyyyy.......", "...yyyyyy.......", "...yyyyyy.......", "....yyyy........", "................"]
+art("partly_a", behind(SMALL_SUN_A, 0))
+art("partly_b", behind(SMALL_SUN_B, 1))
+SMALL_MOON = ["....ll..........", "...ll...........", "..lll...........", "..lll....l......", "..lllll.ll......", "...llllll.......", "....llll........"]
+art("partly_night_a", behind(SMALL_MOON, 0))
+art("partly_night_b", behind(SMALL_MOON, 1))
+art("rain_a", sky(["................", "..b....b....b...", "..b....b....b...", ".......b........", "....b.....b.....", "....b.....b....."]))
+art("rain_b", sky(["................", "....b.....b.....", "....b.....b.....", "..........b.....", "..b....b....b...", "..b....b....b..."]))
+art("snow_a", sky(["................", "..w....w.....w..", ".www..www...www.", "..w....w.....w..", "....w.....w.....", "................"]))
+art("snow_b", sky(["................", "....w.....w.....", "...www...www....", "....w.....w.....", "..w....w.....w..", "................"]))
+BOLT = ["......yyyy......", ".....yyyy.......", "....yyyyyy......", "......yyy.......", ".....yy.........", ".....y.........."]
+art("storm_a", sky(BOLT, 0, True))
+art("storm_b", sky(["................", "..b.........b...", "..b.........b..."], 0, True))
+art("fog_a", sky(["................", "gggggggggggg....", "................", "...ggggggggggggg", "................", ".ggggggggggg...."]))
+art("fog_b", sky(["................", "...gggggggggggg.", "................", "ggggggggggggg...", "................", "....ggggggggggg."]))
 
-def poly(d, pts, fill=255):
-    d.polygon([(p(x), p(y)) for x, y in pts], fill=fill)
-
-def cut(d, f):  # erase with 0
-    f(d, 0)
-
-icons = {}
-
-def icon(name):
-    def deco(fn):
-        im, d = new()
-        fn(d)
-        icons[name] = im.resize((N, N), Image.LANCZOS)
-        return fn
-    return deco
-
-@icon("level")
-def _(d):
-    rrect(d, 8, 28, 72, 52, 12, width=5)
-    circle(d, 40, 40, 7)
-    line(d, [(28, 32), (28, 48)], 3); line(d, [(52, 32), (52, 48)], 3)
-
-@icon("gravity")
-def _(d):
-    circle(d, 40, 40, 31, width=5)
-    circle(d, 32, 48, 12)
-    line(d, [(46, 34), (60, 20)], 4); poly(d, [(62, 14), (68, 26), (54, 24)])
-
-@icon("horizon")
-def _(d):
-    circle(d, 40, 40, 31, width=5)
-    d.pieslice([p(13), p(13), p(67), p(67)], start=15, end=195, fill=255)
-    line(d, [(6, 48), (74, 32)], 4)
-
-@icon("canvas")
-def _(d):
-    poly(d, [(16, 64), (14, 52), (50, 16), (64, 30), (28, 66)])
-    cut(d, lambda dd, f: poly(dd, [(22, 56), (24, 60), (28, 58)], f))
-    line(d, [(46, 20), (60, 34)], 3)
-    line(d, [(10, 72), (36, 72)], 3)
-
-@icon("weather")
-def _(d):
-    circle(d, 30, 30, 11)
-    for a in range(0, 360, 45):
-        r = math.radians(a)
-        line(d, [(30 + 17 * math.cos(r), 30 + 17 * math.sin(r)), (30 + 23 * math.cos(r), 30 + 23 * math.sin(r))], 3)
-    circle(d, 46, 52, 14); circle(d, 60, 56, 11); circle(d, 32, 58, 10); rrect(d, 28, 52, 62, 68, 8)
-
-@icon("settings")
-def _(d):
-    for a in range(0, 360, 45):
-        r = math.radians(a)
-        line(d, [(40 + 22 * math.cos(r), 40 + 22 * math.sin(r)), (40 + 31 * math.cos(r), 40 + 31 * math.sin(r))], 9)
-    circle(d, 40, 40, 25)
-    cut(d, lambda dd, f: circle(dd, 40, 40, 11, f))
-
-@icon("dice")
-def _(d):
-    rrect(d, 10, 10, 70, 70, 14, width=5)
-    for x, y in ((26, 26), (54, 26), (40, 40), (26, 54), (54, 54)):
-        circle(d, x, y, 5)
-
-@icon("coin")
-def _(d):
-    circle(d, 40, 40, 31, width=5)
-    circle(d, 40, 40, 20, width=3)
-    line(d, [(40, 28), (40, 52)], 4); line(d, [(33, 34), (47, 34)], 3); line(d, [(33, 46), (47, 46)], 3)
-
-@icon("night")
-def _(d):
-    circle(d, 38, 40, 28)
-    cut(d, lambda dd, f: circle(dd, 52, 32, 24, f))
-    circle(d, 60, 56, 3); circle(d, 68, 40, 2)
-
-@icon("drive")
-def _(d):
-    circle(d, 40, 40, 31, width=5)
-    circle(d, 40, 40, 8)
-    line(d, [(40, 32), (40, 12)], 5); line(d, [(33, 44), (13, 52)], 5); line(d, [(47, 44), (67, 52)], 5)
-
-@icon("pomodoro")
-def _(d):
-    circle(d, 40, 46, 26)
-    poly(d, [(40, 22), (28, 12), (36, 24)]); poly(d, [(40, 22), (52, 12), (44, 24)])
-    poly(d, [(40, 22), (30, 18), (40, 14), (50, 18)])
-
-@icon("clock")
-def _(d):
-    circle(d, 40, 40, 31, width=5)
-    line(d, [(40, 40), (40, 20)], 5); line(d, [(40, 40), (54, 48)], 5)
-
-@icon("timer")
-def _(d):
-    line(d, [(18, 10), (62, 10)], 5); line(d, [(18, 70), (62, 70)], 5)
-    poly(d, [(22, 12), (58, 12), (44, 38), (58, 68), (22, 68), (36, 38)])
-    cut(d, lambda dd, f: poly(dd, [(30, 56), (50, 56), (40, 46)], f))
-
-@icon("stopwatch")
-def _(d):
-    circle(d, 40, 45, 27, width=5)
-    rrect(d, 34, 8, 46, 14, 3); line(d, [(40, 14), (40, 18)], 4); line(d, [(58, 20), (63, 15)], 4)
-    line(d, [(40, 45), (52, 33)], 5)
-
-@icon("stop")
-def _(d):
-    rrect(d, 14, 14, 66, 66, 10)
-
-@icon("visualizer")
-def _(d):
-    for i, h in enumerate((22, 44, 62, 36, 52, 28)):
-        rrect(d, 8 + i * 11, 72 - h, 15 + i * 11, 72, 3)
-
-@icon("aquarium")
-def _(d):
-    poly(d, [(8, 40), (28, 20), (58, 24), (62, 40), (58, 56), (28, 60)])
-    poly(d, [(58, 40), (74, 24), (74, 56)])
-    cut(d, lambda dd, f: circle(dd, 24, 36, 3.5, f))
-
-@icon("lava")
-def _(d):
-    circle(d, 30, 50, 17); circle(d, 52, 40, 13); circle(d, 40, 22, 11); circle(d, 56, 60, 8)
-    rrect(d, 26, 30, 46, 60, 6)
-
-@icon("dance")
-def _(d):
-    circle(d, 26, 58, 11); circle(d, 56, 50, 11)
-    line(d, [(36, 58), (36, 16)], 5); line(d, [(66, 50), (66, 12)], 5); poly(d, [(36, 12), (66, 6), (66, 20), (36, 26)])
-
-@icon("rain")
-def _(d):
-    circle(d, 28, 34, 13); circle(d, 46, 28, 16); circle(d, 62, 36, 11); rrect(d, 22, 34, 68, 46, 6)
-    for x in (22, 38, 54):
-        line(d, [(x + 4, 54), (x - 2, 68)], 4)
-
-@icon("fire")
-def _(d):
-    poly(d, [(40, 6), (56, 28), (66, 46), (60, 64), (40, 72), (20, 64), (14, 46), (24, 30), (30, 40), (34, 22)])
-    circle(d, 40, 56, 12)
-    cut(d, lambda dd, f: poly(dd, [(40, 44), (48, 56), (40, 66), (32, 56)], f))
-
-@icon("noise")
-def _(d):
-    pts = [(6, 40), (14, 40), (20, 20), (28, 60), (36, 12), (44, 66), (52, 28), (60, 50), (66, 40), (74, 40)]
-    line(d, pts, 4)
-
-@icon("lamp")
-def _(d):
-    circle(d, 40, 32, 22)
-    rrect(d, 30, 50, 50, 62, 4); line(d, [(32, 68), (48, 68)], 5)
-    cut(d, lambda dd, f: line(dd, [(34, 34), (40, 44), (46, 34)], 3))
-
-# Icons the lite profile shows; the others are compiled only in the full one.
-LITE = {'level', 'gravity', 'horizon', 'canvas', 'settings', 'night', 'drive', 'pomodoro', 'clock', 'timer', 'stopwatch', 'stop'}
+# ---- face decorations ----
+art("heart", """
+.XX.XX.
+XwXXXXX
+XwXXXXX
+XXXXXXX
+.XXXXX.
+..XXX..
+...X...
+""")
+art("sparkle_big", """
+...X...
+...X...
+..XwX..
+XXwwwXX
+..XwX..
+...X...
+...X...
+""")
+art("sparkle_small", """
+.......
+...X...
+.......
+.X.w.X.
+.......
+...X...
+.......
+""")
+art("tear", """
+.X.
+.X.
+XXX
+wXX
+XXX
+.X.
+""")
+art("zzz", """
+XXXXX
+...X.
+..X..
+.X...
+XXXXX
+""")
+# Santa hat: the pompom hangs on the right. 'r' red, 'e' dark red, 'w' white, 'g' shade.
+art("santa", """
+........rrrrrrrrr.......
+......rrrrrrrrrrrrrrr...
+.....errrrrrrrrrrrrrrrrr
+....errrrrrrrrrrrrr.errr
+...errrrrrrrrrrrrrrr..er
+.wwwwwwwwwwwwwwwwwwww...
+wwwwwwwwwwwwwwwwwwwwww..
+wwwwwwwwwwwwwwwwwwwwww..
+.gggggggggggggggggggg...
+""")
+art("pompom", """
+.wwww.
+wwwwww
+wwwwww
+wwwwwg
+.wwgg.
+""")
+art("moustache", """
+...XXXXX....XXXXX...
+.XXXXXXXXXXXXXXXXXX.
+XXXXXXXXXXXXXXXXXXXX
+XXXXXXXXxxxxXXXXXXXX
+XX.xXXXx....xXXXx.XX
+.XX..............XX.
+""")
 
 def emit():
-    names = list(icons)
-    lines = ['// Generated by scripts/gen_icons.py - do not edit by hand. 80x80 alpha-only icons, recoloured by LVGL.',
-             '#include "chipo_features.h"', '#include "chipo_icons.h"', '', '#include <cstring>', '', 'namespace {']
-    for n in names:
-        data = list(icons[n].tobytes())
-        if n not in LITE:
-            lines.append('#if !CHIPO_LITE  // 6.4 KB each: only in the full profile')
-        lines.append(f'const uint8_t kIcon_{n}[{N * N}] = {{')
-        for i in range(0, len(data), 24):
-            lines.append('    ' + ', '.join(str(v) for v in data[i:i + 24]) + ',')
-        lines.append('};')
-        if n not in LITE:
-            lines.append('#endif')
-    lines += ['', 'struct IconEntry { const char* id; const uint8_t* data; };',
-              'const IconEntry kIcons[] = {']
-    for n in names:
-        entry = f'    {{"{n}", kIcon_{n}}},'
-        lines += [entry] if n in LITE else ['#if !CHIPO_LITE', entry, '#endif']
-    lines += ['};', '', 'constexpr int kIconCount = static_cast<int>(sizeof kIcons / sizeof kIcons[0]);', 'lv_image_dsc_t g_dsc[kIconCount];', 'bool g_ready = false;', '}  // namespace', '',
-              'const lv_image_dsc_t* ChipoIcon(const char* id) {',
-              '    if (!id) return nullptr;',
-              '    if (!g_ready) {',
-              '        for (int i = 0; i < kIconCount; ++i) {',
-              '            std::memset(&g_dsc[i], 0, sizeof(g_dsc[i]));',
-              '            g_dsc[i].header.magic = LV_IMAGE_HEADER_MAGIC;',
-              '            g_dsc[i].header.cf = LV_COLOR_FORMAT_A8;',
-              f'            g_dsc[i].header.w = {N};', f'            g_dsc[i].header.h = {N};', f'            g_dsc[i].header.stride = {N};',
-              f'            g_dsc[i].data_size = {N * N};', '            g_dsc[i].data = kIcons[i].data;',
-              '        }', '        g_ready = true;', '    }',
-              '    for (int i = 0; i < kIconCount; ++i)', '        if (std::strcmp(kIcons[i].id, id) == 0) return &g_dsc[i];',
-              '    return nullptr;', '}', '']
-    OUT.write_text('\n'.join(lines), encoding='utf-8', newline='\n')
-    print(f'{len(names)} icons -> {OUT} ({OUT.stat().st_size // 1024} KB source)')
-    # contact sheet for a visual check
-    sheet = Image.new('L', (N * 8 + 18, N * 3 + 8), 0)
-    for i, n in enumerate(names):
-        sheet.paste(icons[n], (2 + (i % 8) * (N + 2), 2 + (i // 8) * (N + 2)))
-    sheet.resize((sheet.width * 2, sheet.height * 2)).save('/tmp/chipo_icons_sheet.png')
+    out = ["// Generated by scripts/gen_icons.py - do not edit by hand.", ""]
+    for n, rows in S.items():
+        out.append(f"constexpr const char* kRows_{n}[] = {{")
+        out += [f'    "{r}",' for r in rows]
+        out.append("};")
+    out += ["", "constexpr ChipoSprite kSprites[] = {"]
+    out += [f'    {{"{n}", {len(r[0])}, {len(r)}, kRows_{n}}},' for n, r in S.items()]
+    out += ["};", ""]
+    OUT.write_text("\n".join(out))
 
+for n, rows in S.items():
+    assert all(len(r) == len(rows[0]) for r in rows) and len(rows[0]) <= 32, n
 emit()
+if len(sys.argv) > 1:
+    from PIL import Image
+    pal = dict(X=(201, 166, 255), x=(110, 90, 140), w=(255, 255, 255), g=(150, 160, 180), d=(80, 88, 110), k=(16, 14, 24), y=(255, 209, 77), o=(255, 160, 50),
+               b=(110, 198, 255), l=(222, 226, 255), G=(90, 220, 110), r=(230, 45, 50), e=(150, 20, 30), **{".": (0, 0, 0)})
+    c, cols, cw = 6, 10, 180
+    im = Image.new("RGB", (cols * cw, (len(S) + cols - 1) // cols * 110), (60, 60, 60))
+    for i, rows in enumerate(S.values()):
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                im.paste(pal[ch], (i % cols * cw + x * c + 4, i // cols * 110 + y * c + 4, i % cols * cw + x * c + 4 + c, i // cols * 110 + y * c + 4 + c))
+    im.save(sys.argv[1])

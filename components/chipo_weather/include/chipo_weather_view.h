@@ -4,16 +4,12 @@
 #include "lvgl.h"
 
 /**
- * The weather screen: a full-screen LVGL panel (city, big temperature, icon, next hours, next
- * days) drawn only with LVGL shapes and two text fonts. No images, no font files, no network.
- * All methods must be called from the LVGL task (lock held).
- *
- * Text is ASCII only: the Montserrat fonts have no accents. The big temperature is drawn as
- * seven-segment digits so it does not depend on a large font being compiled in.
+ * The weather screen in CHIPO's pixel look: city, moving picture and big block digits, the next hours and the next
+ * days on tiles. Black background and flat blocks only. All methods must be called from the LVGL task (lock held).
  */
 struct WeatherFonts {
-    const lv_font_t* small;   // hours, days, temperatures (about 20 px)
-    const lv_font_t* medium;  // city and condition (about 24 px)
+    const lv_font_t* small;   // hours, days, temperatures
+    const lv_font_t* medium;  // city and condition
 };
 
 class ChipoWeatherView {
@@ -36,11 +32,17 @@ public:
     lv_obj_t* root() const { return root_; }
 
 private:
-    void BeginRender(WeatherKind kind, bool is_day, bool placeholder);
-    void DrawHero(int y, WeatherKind kind, bool is_day, const char* temp_text);
+    static void TimerCallback(lv_timer_t* timer);
+    void StopTimer();
+    void Begin(WeatherKind kind, bool is_day);
+    void DrawHero(int y, const char* temp_text, uint32_t color);
 
     lv_obj_t* root_ = nullptr;
-    lv_obj_t* content_ = nullptr;
+    lv_obj_t* hero_ = nullptr;      // the big picture
+    lv_timer_t* timer_ = nullptr;   // only while it is on screen
+    int revealed_ = 0;              // blocks already on screen
+    WeatherKind kind_ = WeatherKind::Cloudy;
+    bool is_day_ = true, second_ = false;
     WeatherFonts fonts_{};
     int width_ = 0, height_ = 0;
 };
