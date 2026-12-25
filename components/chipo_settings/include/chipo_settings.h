@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 
+#include "chipo_battery_icon.h"
 #include "chipo_settings_logic.h"
 #include "lvgl.h"
 
@@ -35,6 +36,7 @@ public:
         std::function<void(int dx, int dy)> shift;     // burn-in drift of the face
         std::function<void(float nx, float ny, bool down)> gaze;  // finger position -1..1 (down=false: finger lifted)
         std::function<bool()> keep_awake;              // something is on screen or being said: do not dim
+        std::function<ChipoBatteryIcon::Place()> indicator_place;  // where the battery goes; not set: top right
         std::function<bool()> overlay_active;          // weather, clock, dice... on screen
         std::function<uint32_t()> clock;               // ms, defaults to lv_tick_get
     };
@@ -66,7 +68,7 @@ public:
     bool BlocksWeatherTap(int y) const; // the weather screen must not open for this tap
     void Press(int action);             // a menu button
 
-    void Step(uint32_t now_ms);         // 1 s timer, public so tests can drive time
+    void Step(uint32_t now_ms);         // 250 ms timer, public so tests can drive time
     void NotifyActivity();              // wakes the screen (touch, voice, state changes)
 
     struct DebugInfo {
@@ -74,6 +76,7 @@ public:
         int volume, brightness;
         bool dimmed;
         int dim_percent;
+        ChipoBatteryIcon::DebugInfo indicator;
         bool indicator_visible;
         BatteryState battery_state;
         int shift_x, shift_y;
@@ -106,9 +109,7 @@ private:
     lv_obj_t* info_wifi_ = nullptr;
     lv_obj_t* info_ver_ = nullptr;
     lv_obj_t* restart_label_ = nullptr;
-    lv_obj_t* indicator_ = nullptr;
-    lv_obj_t* indicator_fill_ = nullptr;
-    lv_obj_t* indicator_text_ = nullptr;
+    ChipoBatteryIcon indicator_;
     Btn btn_[kActionCount] = {};
     bool running_ = false;
     bool open_ = false;
@@ -122,7 +123,6 @@ private:
     int shift_x_ = 0, shift_y_ = 0;
     BatteryView battery_;
     int last_level_ = -1;
-    bool indicator_visible_ = false;
     TapTracker taps_;
     uint32_t start_ms_ = 0;
 };

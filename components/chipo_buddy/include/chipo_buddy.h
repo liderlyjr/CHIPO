@@ -63,6 +63,7 @@ public:
     }
     bool ringing() const { return ring_ != Ring::None; }
     bool screen_shown() const { return view_.IsShown(); }
+    int rotation() const { return view_.rotation(); }  // how the clock is turned: 0 upright, 1 / 2 on a side
     const BuddyEngine& engine() const { return engine_; }
     ChipoBuddyView::DebugInfo Debug() const { return view_.Debug(); }
 
